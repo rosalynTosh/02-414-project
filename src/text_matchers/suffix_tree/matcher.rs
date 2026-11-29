@@ -2,16 +2,16 @@ use std::{fmt::Debug, hash::Hash};
 
 use crate::{text_matcher::TextMatcher, text_matcher_unit_tests, text_matchers::suffix_tree::{construct::construct_suffix_tree, suffix_tree::SuffixTree}};
 
-pub struct SuffixTreeMatcher<'t, T: Eq + Hash + Copy> {
+pub struct SuffixTreeMatcher<'t, T: Eq + Hash + Copy + Debug> {
     text: &'t [T],
     suffix_tree: SuffixTree<T>,
 }
 
-pub struct SuffixTreeIndexIterator<'m, T: Eq + Hash + Copy> {
+pub struct SuffixTreeIndexIterator<'m, T: Eq + Hash + Copy + Debug> {
     traversal_stack: Vec<&'m SuffixTree<T>>,
 }
 
-impl<'m, 'p, 't, T: Eq + Hash + Copy> Iterator for SuffixTreeIndexIterator<'m, T> {
+impl<'m, 'p, 't, T: Eq + Hash + Copy + Debug> Iterator for SuffixTreeIndexIterator<'m, T> {
     type Item = usize;
 
     fn next(&mut self) -> Option<Self::Item> {

@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fmt::Debug, hash::Hash};
+use std::{collections::HashMap, eprintln, fmt::Debug, hash::Hash};
 
 use crate::{ensures, requires, text_matchers::suffix_tree::suffix_tree::{SuffixTree, STChild}};
 
@@ -11,7 +11,10 @@ pub(super) struct PSTChild<T: Eq + Hash + Copy + Debug> {
 #[derive(Debug)]
 pub(super) struct PartialSuffixTree<T: Eq + Hash + Copy + Debug> {
     pub(super) children: HashMap<T, PSTChild<T>>,
-    pub(super) suffix_index: Option<Option<usize>>,
+
+    pub(super) is_suffix: bool,
+    pub(super) start_index: Option<usize>,
+
     pub(super) suffix_link: Option<*mut PartialSuffixTree<T>>,
 }
 
@@ -19,10 +22,6 @@ pub(super) struct PartialSuffixTree<T: Eq + Hash + Copy + Debug> {
 impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     pub fn is_consistent_with(&self, text_prefix: &[T]) -> bool {
         use std::{collections::HashSet};
-
-        if self.children.len() < 2 && self.children.len() != text_prefix.len() {
-            // return false;
-        }
 
         let mut missing_indices: HashSet<usize> = (0..=text_prefix.len()).collect();
         let mut stack: Vec<(Vec<(usize, usize)>, &PartialSuffixTree<T>)> = vec![(Vec::new(), self)];
@@ -50,8 +49,8 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                 }, &child.subtree));
             }
 
-            if let Some(wrapped_si) = node.suffix_index {
-                let suffix_index = wrapped_si.unwrap_or(text_prefix.len());
+            if node.is_suffix {
+                let suffix_index = node.start_index.unwrap_or(text_prefix.len());
 
                 if !missing_indices.remove(&suffix_index) {
                     // return false;
@@ -90,7 +89,10 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     pub fn init(first_char: T) -> Self {
         let mut init_child_node = PartialSuffixTree {
             children: HashMap::new(),
-            suffix_index: Some(Some(0)),
+
+            is_suffix: true,
+            start_index: Some(0),
+
             suffix_link: None,
         };
         let init_child_node_ptr = &raw mut init_child_node;
@@ -102,7 +104,10 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         });
         let mut init_root_node = PartialSuffixTree {
             children: init_root_node_children,
-            suffix_index: Some(None),
+
+            is_suffix: true,
+            start_index: None,
+
             suffix_link: None,
         };
         let init_root_node_ptr = &raw mut init_root_node;
@@ -128,7 +133,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
         SuffixTree {
             children,
-            suffix_index: self.suffix_index.map(|si| si.unwrap_or(text_len)),
+            suffix_index: self.is_suffix.then_some(self.start_index.unwrap_or(text_len)),
         }
     }
 
@@ -136,6 +141,9 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         requires!(self.is_consistent_with(text));
 
         let suffix_tree = self.into_suffix_tree_unchecked(text.len());
+
+        eprintln!("\nSuffix tree:");
+        dbg!(&suffix_tree);
 
         ensures!(suffix_tree.is_consistent_with(text));
         
