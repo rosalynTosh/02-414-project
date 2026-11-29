@@ -16,7 +16,9 @@ macro_rules! assert_text_matcher_case {
 
             match $Matcher::from_text(&text) {
                 Some(matcher) => {
-                    itertools::assert_equal(matcher.find_indices_of(&pattern), $indices.iter().copied());
+                    let mut matcher_indices: Vec<_> = matcher.find_indices_of(&pattern).collect();
+                    matcher_indices.sort_unstable();
+                    itertools::assert_equal(matcher_indices, $indices.iter().copied());
                 }
                 None => {}
             }

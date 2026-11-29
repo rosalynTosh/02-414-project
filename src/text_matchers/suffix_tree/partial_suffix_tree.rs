@@ -29,7 +29,6 @@ pub(super) struct PartialSuffixTree<T: Eq + Hash + Copy> {
 #[cfg(debug_assertions)]
 impl<T: Eq + Hash + Copy + Debug> PSTInner<T> {
     pub fn assert_consistent_with(&self, text_prefix: &[T]) {
-        println!("acw");
         use std::{collections::HashSet};
 
         let mut missing_indices: HashSet<usize> = (0..=text_prefix.len()).collect();
@@ -221,7 +220,6 @@ impl<T: Eq + Hash + Copy + Debug> PSTInner<T> {
         if !missing_indices.is_empty() {
             // return false;
         }
-        println!("fin acw");
     }
 }
 
@@ -276,6 +274,11 @@ macro_rules! ensures_consistent_with {
     };
 }
 
+struct WalkDown<T: Eq + Hash + Copy + Debug> {
+    node: *mut PSTInner<T>,
+    child_offset: Option<(*mut PSTChild<T>, usize)>,
+}
+
 impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     pub fn init(first_char: T) -> Self {
         let mut root_node_children = HashMap::new();
@@ -315,8 +318,116 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         suffix_tree
     }
 
+    unsafe fn walk_down(&mut self, child_text_slice: &[T], offset: usize, curr_node: *mut PSTInner<T>) -> WalkDown<T> {
+        unsafe {
+            match (*curr_node).suffix_link {
+                Some(ptr) => {
+                    // Need to walk `offset` characters down from ptr
+
+                    let mut next_node = ptr;
+                    let mut j: usize = 0;
+                    loop {
+                        let wrapped_nc = (*next_node).children.get_mut(&child_text_slice[j]);
+
+                        // We can safely unwrap this; why is left as an exercise to the reader (TODO)
+                        let next_child = wrapped_nc.unwrap();
+
+                        match next_child.slice.1 {
+                            Some(ncs1) => {
+                                let ncs_size = ncs1 - next_child.slice.0;
+
+                                match Ord::cmp(&ncs_size, &(offset - j)) {
+                                    Less => {
+                                        next_node = &raw mut *next_child.subtree;
+                                        j += ncs_size;
+                                    }
+                                    Equal => {
+                                        // Next case is A, B, or C
+                                        return WalkDown {
+                                            node: &raw mut *next_child.subtree,
+                                            child_offset: None,
+                                        };
+                                    }
+                                    Greater => {
+                                        // Next case is E
+                                        return WalkDown {
+                                            node: next_node,
+                                            child_offset: Some((&raw mut **next_child, offset - j)),
+                                        };
+                                    }
+                                }
+                            }
+                            None => {
+                                // Next case is E
+                                return WalkDown {
+                                    node: next_node,
+                                    child_offset: Some((&raw mut **next_child, offset - j)),
+                                };
+                            }
+                        }
+                    }
+                }
+                None => {
+                    // This case can only occur if curr_node is the root node
+                    debug_assert!(std::ptr::eq(curr_node, &*self.inner));
+
+                    // Need to walk `offset - 1` characters down root, skipping first
+
+                    let mut next_node = &raw mut *self.inner;
+                    let mut j: usize = 1;
+                    loop {
+                        let wrapped_nc = (*next_node).children.get_mut(&child_text_slice[j]);
+
+                        // We can safely unwrap this; why is left as an exercise to the reader (TODO)
+                        let next_child = wrapped_nc.unwrap();
+
+                        match (next_child.slice.1, (offset - j)) {
+                            (_, 0) => {
+                                // Next case is A, B, or C
+                                return WalkDown {
+                                    node: next_node,
+                                    child_offset: None,
+                                };
+                            }
+                            (Some(ncs1), _) => {
+                                let ncs_size = ncs1 - next_child.slice.0;
+
+                                match Ord::cmp(&ncs_size, &(offset - j)) {
+                                    Less => {
+                                        next_node = &raw mut *next_child.subtree;
+                                        j += ncs_size;
+                                    }
+                                    Equal => {
+                                        // Next case is A, B, or C
+                                        return WalkDown {
+                                            node: &raw mut *next_child.subtree,
+                                            child_offset: None,
+                                        };
+                                    }
+                                    Greater => {
+                                        // Next case is E
+                                        return WalkDown {
+                                            node: next_node,
+                                            child_offset: Some((&raw mut **next_child, offset - j)),
+                                        };
+                                    }
+                                }
+                            }
+                            (None, _) => {
+                                // Next case is E
+                                return WalkDown {
+                                    node: next_node,
+                                    child_offset: Some((&raw mut **next_child, offset - j)),
+                                };
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     pub fn push(&mut self, curr_text: &[T], curr_text_with_pushed_char: &[T]) {
-        println!("push");
         requires!(curr_text_with_pushed_char.len() == curr_text.len() + 1);
         requires!(curr_text_with_pushed_char[0..curr_text.len()] == *curr_text);
 
@@ -350,10 +461,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                     subtree: child_node,
                                 }));
 
-                                if let Some(lbt) = link_back_to {
-                                    (*lbt).suffix_link = Some(curr_node);
-                                    link_back_to = None;
-                                }
+                                debug_assert!(link_back_to.is_none());
 
                                 match (*curr_node).suffix_link {
                                     Some(ptr) => {
@@ -370,6 +478,8 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                             }
                             Some(child) => {
                                 // Case C
+
+                                debug_assert!(link_back_to.is_none());
 
                                 match child.slice.1 {
                                     Some(cs1) if cs1 - child.slice.0 == 1 => {
@@ -392,6 +502,8 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                         if text[(*child).slice.0 + offset] == ch {
                             // Case D
+
+                            debug_assert!(link_back_to.is_none());
 
                             match (*child).slice.1 {
                                 Some(cs1) if cs1 - (*child).slice.0 == offset + 1 => {
@@ -438,117 +550,124 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                             if let Some(lbt) = link_back_to {
                                 (*lbt).suffix_link = Some(&raw mut *(*child).subtree);
+                                link_back_to = None;
                             }
 
-                            match (*curr_node).suffix_link {
-                                Some(ptr) => {
-                                    // Need to walk `offset` characters down from ptr
+                            let walk_down = self.walk_down(&text[(*child).slice.0..], offset, curr_node);
 
-                                    let mut next_node = ptr;
-                                    let mut j: usize = 0;
-                                    loop {
-                                        let wrapped_nc = (*next_node).children.get_mut(&text[(*child).slice.0 + j]);
+                            curr_node = walk_down.node;
+                            curr_child_offset = walk_down.child_offset;
 
-                                        // We can safely unwrap this; why is left as an exercise to the reader (TODO)
-                                        let next_child = wrapped_nc.unwrap();
-
-                                        match next_child.slice.1 {
-                                            Some(ncs1) => {
-                                                let ncs_size = ncs1 - next_child.slice.0;
-
-                                                match Ord::cmp(&ncs_size, &(offset - j)) {
-                                                    Less => {
-                                                        next_node = &raw mut *next_child.subtree;
-                                                        j += ncs_size;
-                                                    }
-                                                    Equal => {
-                                                        curr_node = &raw mut *next_child.subtree;
-                                                        curr_child_offset = None;
-                                                        link_back_to = Some(&raw mut *(*child).subtree);
-                                                        continue 'phase;
-                                                    }
-                                                    Greater => {
-                                                        curr_node = next_node;
-                                                        curr_child_offset = Some((&raw mut **next_child, offset - j));
-                                                        link_back_to = Some(&raw mut *(*child).subtree);
-                                                        continue 'phase;
-                                                    }
-                                                }
-                                            }
-                                            None => {
-                                                curr_node = next_node;
-                                                curr_child_offset = Some((&raw mut **next_child, offset - j));
-                                                link_back_to = Some(&raw mut *(*child).subtree);
-                                                continue 'phase;
-                                            }
-                                        }
-                                    }
-                                }
+                            match curr_child_offset {
                                 None => {
-                                    // This case can only occur if curr_node is the root node
-                                    debug_assert!(std::ptr::eq(curr_node, &*self.inner));
-
-                                    // Need to walk `offset - 1` characters down root, skipping first
-
-                                    let mut next_node = &raw mut *self.inner;
-                                    let mut j: usize = 1;
-                                    loop {
-                                        let wrapped_nc = (*next_node).children.get_mut(&text[(*child).slice.0 + j]);
-
-                                        // We can safely unwrap this; why is left as an exercise to the reader (TODO)
-                                        let next_child = wrapped_nc.unwrap();
-
-                                        match (next_child.slice.1, offset - j) {
-                                            (_, 0) => {
-                                                curr_node = next_node;
-                                                curr_child_offset = None;
-                                                link_back_to = Some(&raw mut *(*child).subtree);
-                                                (*child).subtree.suffix_link = Some(curr_node);
-                                                continue 'phase;
-                                            }
-                                            (Some(ncs1), _) => {
-                                                let ncs_size = ncs1 - next_child.slice.0;
-
-                                                match Ord::cmp(&ncs_size, &(offset - j)) {
-                                                    Less => {
-                                                        next_node = &raw mut *next_child.subtree;
-                                                        j += ncs_size;
-                                                    }
-                                                    Equal => {
-                                                        curr_node = &raw mut *next_child.subtree;
-                                                        curr_child_offset = None;
-                                                        link_back_to = Some(&raw mut *(*child).subtree);
-                                                        (*child).subtree.suffix_link = Some(curr_node);
-                                                        continue 'phase;
-                                                    }
-                                                    Greater => {
-                                                        curr_node = next_node;
-                                                        curr_child_offset = Some((&raw mut **next_child, offset - j));
-                                                        link_back_to = Some(&raw mut *(*child).subtree);
-                                                        (*child).subtree.suffix_link = Some(curr_node);
-                                                        continue 'phase;
-                                                    }
-                                                }
-                                            }
-                                            (None, _) => {
-                                                curr_node = next_node;
-                                                curr_child_offset = Some((&raw mut **next_child, offset - j));
-                                                link_back_to = Some(&raw mut *(*child).subtree);
-                                                (*child).subtree.suffix_link = Some(curr_node);
-                                                continue 'phase;
-                                            }
-                                        }
-                                    }
+                                    // Next case is A, B, or C
+                                    (*child).subtree.suffix_link = Some(curr_node);
+                                }
+                                Some(_) => {
+                                    // Next case is E
+                                    link_back_to = Some(&raw mut *(*child).subtree);
                                 }
                             }
                         }
                     }
                 }
             }
+
+            debug_assert!(link_back_to.is_none());
         }
 
         ensures_consistent_with!(self, curr_text_with_pushed_char);
+    }
 
-        println!("fin push");
+    // Final phase: analogous to inserting '$' (for some character '$' not in T)
+    pub fn finalize(&mut self, text: &[T]) {
+        requires_consistent_with!(self, text);
+
+        unsafe {
+            let mut curr_node = self.last_phase_node;
+            let mut curr_child_offset = self.last_phase_child_offset;
+
+            #[cfg(debug_assertions)]
+            let mut link_back_to: Option<*mut PSTInner<T>> = None;
+
+            'phase: loop {
+                match curr_child_offset {
+                    None => {
+                        if !(*curr_node).is_suffix {
+                            // Case B
+
+                            (*curr_node).is_suffix = true;
+
+                            debug_assert!(link_back_to.is_none());
+
+                            match (*curr_node).suffix_link {
+                                Some(ptr) => {
+                                    curr_node = ptr;
+                                    curr_child_offset = None;
+                                }
+                                None => {
+                                    break 'phase;
+                                }
+                            }
+                        } else {
+                            // Case C
+
+                            debug_assert!(link_back_to.is_none());
+
+                            break 'phase;
+                        }
+                    }
+                    Some((child, offset)) => {
+                        // Case E
+
+                        debug_assert!(0 < offset && offset < (*child).slice.1.unwrap_or(text.len()) - (*child).slice.0);
+                        debug_assert!(std::ptr::eq(&**(*curr_node).children.get(&text[(*child).slice.0]).unwrap(), child));
+
+                        let old_cs1 = (*child).slice.1;
+                        (*child).slice.1 = Some((*child).slice.0 + offset);
+
+                        let split_node = Box::new(PSTInner {
+                            children: HashMap::new(),
+                            is_suffix: true,
+                            suffix_link: None,
+                        });
+
+                        let old_child_node = std::mem::replace(&mut (*child).subtree, split_node);
+
+                        (*child).subtree.children.insert(text[(*child).slice.0 + offset], Box::new(PSTChild {
+                            slice: ((*child).slice.0 + offset, old_cs1),
+                            subtree: old_child_node,
+                        }));
+
+                        #[cfg(debug_assertions)]
+                        if let Some(lbt) = link_back_to {
+                            (*lbt).suffix_link = Some(&raw mut *(*child).subtree);
+                            link_back_to = None;
+                        }
+
+                        let walk_down = self.walk_down(&text[(*child).slice.0..], offset, curr_node);
+
+                        curr_node = walk_down.node;
+                        curr_child_offset = walk_down.child_offset;
+
+                        #[cfg(debug_assertions)]
+                        match curr_child_offset {
+                            None => {
+                                // Next case is A, B, or C
+                                (*child).subtree.suffix_link = Some(curr_node);
+                            }
+                            Some(_) => {
+                                // Next case is E
+                                link_back_to = Some(&raw mut *(*child).subtree);
+                            }
+                        }
+                    }
+                }
+            }
+
+            debug_assert!(link_back_to.is_none());
+        }
+
+        ensures_consistent_with!(self, text);
     }
 }
