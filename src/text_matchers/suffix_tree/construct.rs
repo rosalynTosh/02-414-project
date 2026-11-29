@@ -7,6 +7,9 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
     let mut last_phase_final_node = &raw mut partial_suffix_tree;
     let mut last_phase_final_child_offset: Option<(*mut PSTChild<T>, usize)> = None;
 
+    eprintln!("{:?} = {:?}", &raw const partial_suffix_tree, partial_suffix_tree);
+    eprintln!("{:?} = {:?}", &raw const partial_suffix_tree.children.values().next().unwrap().subtree, partial_suffix_tree.children.values().next().unwrap().subtree);
+
     dbg!(&partial_suffix_tree);
 
     for (i, ch) in text.iter().enumerate().skip(1) {
@@ -32,6 +35,8 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                                     is_suffix: true,
                                     suffix_link: None,
                                 };
+
+                                eprintln!("{:?} = {:?}", &raw const child_node, child_node);
 
                                 (*curr_node).children.insert(*ch, PSTChild {
                                     slice: (i, None),
@@ -111,6 +116,8 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                                 suffix_link: None,
                             };
 
+                            eprintln!("{:?} = {:?}", &raw const this_child_node, this_child_node);
+
                             let mut split_node_children = HashMap::new();
                             split_node_children.insert(*ch, PSTChild {
                                 slice: (i, None),
@@ -122,6 +129,8 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                                 is_suffix: false,
                                 suffix_link: None,
                             };
+
+                            eprintln!("{:?} = {:?}", &raw const split_node, split_node);
 
                             let old_child_node = std::mem::replace(&mut (*child).subtree, split_node);
 
@@ -325,7 +334,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
 
                     #[cfg(debug_assertions)]
                     if let Some(lbt) = link_back_to {
-                        (*lbt).suffix_link = Some(curr_node);
+                        (*lbt).suffix_link = Some(&raw mut (*child).subtree);
                     }
 
                     match (*curr_node).suffix_link {
