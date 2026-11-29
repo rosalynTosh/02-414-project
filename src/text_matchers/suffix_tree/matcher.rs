@@ -1,4 +1,4 @@
-use std::hash::Hash;
+use std::{fmt::Debug, hash::Hash};
 
 use crate::{text_matcher::TextMatcher, text_matcher_unit_tests, text_matchers::suffix_tree::{construct::construct_suffix_tree, suffix_tree::SuffixTree}};
 
@@ -32,10 +32,14 @@ impl<'m, 'p, 't, T: Eq + Hash + Copy> Iterator for SuffixTreeIndexIterator<'m, T
     }
 }
 
-impl<'t, T: Eq + Hash + Copy> TextMatcher<'t, T> for SuffixTreeMatcher<'t, T> {
+impl<'t, T: Eq + Hash + Copy + Debug> TextMatcher<'t, T> for SuffixTreeMatcher<'t, T> {
     type IndexIterator<'i, 'p> = SuffixTreeIndexIterator<'i, T> where Self: 'i, T: 'p;
 
     fn from_text(text: &'t [T]) -> Option<SuffixTreeMatcher<'t, T>> {
+        if text.len() == 0 {
+            return None;
+        }
+
         Some(SuffixTreeMatcher {
             text,
             suffix_tree: construct_suffix_tree(text),

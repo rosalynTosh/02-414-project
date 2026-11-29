@@ -20,28 +20,30 @@ impl<T: Eq + Hash + Copy> SuffixTree<T> {
         }
 
         let mut missing_indices: HashSet<usize> = (0..=text.len()).collect();
-        let mut stack: Vec<(Vec<(usize, usize)>, _, _)> = self.children.iter().map(|(c, child)| (Vec::new(), c, child)).collect();
+        let mut stack: Vec<(Vec<(usize, usize)>, &SuffixTree<T>)> = vec![(Vec::new(), self)];
 
-        while let Some((p_slices, c, child)) = stack.pop() {
-            if !(0 < child.slice.0 && child.slice.0 < child.slice.1 && child.slice.1 <= text.len()) {
-                return false;
+        while let Some((p_slices, node)) = stack.pop() {
+            for (c, child) in &node.children {
+                if !(child.slice.0 < child.slice.1 && child.slice.1 <= text.len()) {
+                    return false;
+                }
+
+                if *c != text[child.slice.0] {
+                    return false;
+                }
+
+                if child.subtree.children.len() == 1 {
+                    return false;
+                }
+
+                stack.push(({
+                    let mut sub_p_slices = p_slices.clone();
+                    sub_p_slices.push((child.slice.0, child.slice.1));
+                    sub_p_slices
+                }, &child.subtree));
             }
 
-            if c != &text[child.slice.0] {
-                return false;
-            }
-
-            if child.subtree.children.len() == 1 {
-                return false;
-            }
-
-            stack.extend(child.subtree.children.iter().map(|(subc, subchild)| ({
-                let mut sub_p_slices = p_slices.clone();
-                sub_p_slices.push(child.slice);
-                sub_p_slices
-            }, subc, subchild)));
-
-            if let Some(suffix_index) = child.subtree.suffix_index {
+            if let Some(suffix_index) = node.suffix_index {
                 if !missing_indices.remove(&suffix_index) {
                     return false;
                 }
@@ -54,7 +56,7 @@ impl<T: Eq + Hash + Copy> SuffixTree<T> {
                         return false;
                     }
 
-                    if &text[i..(i + slice_size)] != &text[p_slice.0..p_slice.1] {
+                    if text[i..(i + slice_size)] != text[p_slice.0..p_slice.1] {
                         return false;
                     }
 

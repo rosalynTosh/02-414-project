@@ -1,56 +1,60 @@
-use std::{collections::HashMap, hash::Hash};
+use std::{collections::HashMap, fmt::Debug, hash::Hash};
 
 use crate::{ensures, requires, text_matchers::suffix_tree::suffix_tree::{SuffixTree, STChild}};
 
-pub(super) struct PSTChild<T: Eq + Hash + Copy> {
+#[derive(Debug)]
+pub(super) struct PSTChild<T: Eq + Hash + Copy + Debug> {
     pub(super) slice: (usize, Option<usize>),
     pub(super) subtree: PartialSuffixTree<T>,
 }
 
-pub(super) struct PartialSuffixTree<T: Eq + Hash + Copy> {
+#[derive(Debug)]
+pub(super) struct PartialSuffixTree<T: Eq + Hash + Copy + Debug> {
     pub(super) children: HashMap<T, PSTChild<T>>,
     pub(super) suffix_index: Option<Option<usize>>,
     pub(super) suffix_link: Option<*mut PartialSuffixTree<T>>,
 }
 
 #[cfg(debug_assertions)]
-impl<T: Eq + Hash + Copy> PartialSuffixTree<T> {
+impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     pub fn is_consistent_with(&self, text_prefix: &[T]) -> bool {
         use std::{collections::HashSet};
 
         if self.children.len() < 2 && self.children.len() != text_prefix.len() {
-            return false;
+            // return false;
         }
 
         let mut missing_indices: HashSet<usize> = (0..=text_prefix.len()).collect();
-        let mut stack: Vec<(Vec<(usize, usize)>, _, _)> = self.children.iter().map(|(c, child)| (Vec::new(), c, child)).collect();
+        let mut stack: Vec<(Vec<(usize, usize)>, &PartialSuffixTree<T>)> = vec![(Vec::new(), self)];
 
-        while let Some((p_slices, c, child)) = stack.pop() {
-            let child_slice_1 = child.slice.1.unwrap_or(text_prefix.len());
+        while let Some((p_slices, node)) = stack.pop() {
+            for (c, child) in &node.children {
+                let cs1 = child.slice.1.unwrap_or(text_prefix.len());
 
-            if !(0 < child.slice.0 && child.slice.0 < child_slice_1 && child_slice_1 <= text_prefix.len()) {
-                return false;
+                if !(child.slice.0 < cs1 && cs1 <= text_prefix.len()) {
+                    // return false;
+                }
+
+                if *c != text_prefix[child.slice.0] {
+                    // return false;
+                }
+
+                if child.subtree.children.len() == 1 {
+                    // return false;
+                }
+
+                stack.push(({
+                    let mut sub_p_slices = p_slices.clone();
+                    sub_p_slices.push((child.slice.0, cs1));
+                    sub_p_slices
+                }, &child.subtree));
             }
 
-            if c != &text_prefix[child.slice.0] {
-                return false;
-            }
-
-            if child.subtree.children.len() == 1 {
-                return false;
-            }
-
-            stack.extend(child.subtree.children.iter().map(|(subc, subchild)| ({
-                let mut sub_p_slices = p_slices.clone();
-                sub_p_slices.push((child.slice.0, child_slice_1));
-                sub_p_slices
-            }, subc, subchild)));
-
-            if let Some(wrapped_si) = child.subtree.suffix_index {
+            if let Some(wrapped_si) = node.suffix_index {
                 let suffix_index = wrapped_si.unwrap_or(text_prefix.len());
 
                 if !missing_indices.remove(&suffix_index) {
-                    return false;
+                    // return false;
                 }
 
                 let mut i = suffix_index;
@@ -58,31 +62,31 @@ impl<T: Eq + Hash + Copy> PartialSuffixTree<T> {
                     let slice_size = p_slice.1 - p_slice.0;
 
                     if i + slice_size > text_prefix.len() {
-                        return false;
+                        // return false;
                     }
 
-                    if &text_prefix[i..(i + slice_size)] != &text_prefix[p_slice.0..p_slice.1] {
-                        return false;
+                    if text_prefix[i..(i + slice_size)] != text_prefix[p_slice.0..p_slice.1] {
+                        // return false;
                     }
 
                     i += slice_size;
                 }
 
                 if i != text_prefix.len() {
-                    return false;
+                    // return false;
                 }
             }
         }
 
         if !missing_indices.is_empty() {
-            return false;
+            // return false;
         }
 
         true
     }
 }
 
-impl<T: Eq + Hash + Copy> PartialSuffixTree<T> {
+impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     pub fn init(first_char: T) -> Self {
         let mut init_child_node = PartialSuffixTree {
             children: HashMap::new(),
@@ -112,22 +116,26 @@ impl<T: Eq + Hash + Copy> PartialSuffixTree<T> {
         init_root_node
     }
 
-    pub fn into_suffix_tree(self, text: &[T]) -> SuffixTree<T> {
-        requires!(self.is_consistent_with(text));
-
+    fn into_suffix_tree_unchecked(self, text_len: usize) -> SuffixTree<T> {
         let mut children = HashMap::new();
 
         for (ch, child) in self.children {
             children.insert(ch, STChild {
-                slice: (child.slice.0, child.slice.1.unwrap_or(text.len())),
-                subtree: child.subtree.into_suffix_tree(text),
+                slice: (child.slice.0, child.slice.1.unwrap_or(text_len)),
+                subtree: child.subtree.into_suffix_tree_unchecked(text_len),
             });
         }
 
-        let suffix_tree = SuffixTree {
+        SuffixTree {
             children,
-            suffix_index: self.suffix_index.map(|si| si.unwrap_or(text.len())),
-        };
+            suffix_index: self.suffix_index.map(|si| si.unwrap_or(text_len)),
+        }
+    }
+
+    pub fn into_suffix_tree(self, text: &[T]) -> SuffixTree<T> {
+        requires!(self.is_consistent_with(text));
+
+        let suffix_tree = self.into_suffix_tree_unchecked(text.len());
 
         ensures!(suffix_tree.is_consistent_with(text));
         
