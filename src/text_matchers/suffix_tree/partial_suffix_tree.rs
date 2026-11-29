@@ -24,6 +24,9 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         let mut stack: Vec<(Vec<(usize, usize)>, &PartialSuffixTree<T>)> = vec![(Vec::new(), self)];
 
         while let Some((p_slices, node)) = stack.pop() {
+            let is_root = std::ptr::eq(self, node);
+            let is_internal = node.children.len() != 0;
+
             for (c, child) in &node.children {
                 let cs1 = child.slice.1.unwrap_or(text_prefix.len());
 
@@ -65,7 +68,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                 }
 
                 let mut i = suffix_index;
-                for p_slice in p_slices {
+                for p_slice in &p_slices {
                     let slice_size = p_slice.1 - p_slice.0;
 
                     if i + slice_size > text_prefix.len() {
@@ -79,6 +82,108 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                     }
 
                     i += slice_size;
+                }
+            } else if !is_internal {
+                eprintln!("l");
+                return false;
+            }
+
+            match node.suffix_link {
+                Some(suffix_link) if is_internal && !is_root => {
+                    if p_slices[0].0 + 1 == p_slices[0].1 && p_slices.len() == 1 {
+                        if !std::ptr::eq(suffix_link, self) {
+                            eprintln!("m");
+                            return false;
+                        }
+                    } else {
+                        let mut p_slice = p_slices[0];
+                        let mut i: usize = 0;
+                        let mut p_slice_size = p_slice.1 - p_slice.0;
+                        let mut p_slice_offset: usize = 1;
+
+                        if p_slice_size == 1 {
+                            i += 1;
+                            p_slice = p_slices[i];
+                            p_slice_size = p_slice.1 - p_slice.0;
+                        }
+
+                        let mut linked_pst = self;
+                        let mut child = match linked_pst.children.get(&text_prefix[p_slice.0 + 1]) {
+                            Some(child) => child,
+                            None => {
+                                eprintln!("n");
+                                return false;
+                            }
+                        };
+                        let mut cs1 = child.slice.1.unwrap_or(text_prefix.len());
+                        let mut child_slice_size = cs1 - child.slice.0;
+                        let mut child_slice_offset: usize = 0;
+
+                        loop {
+                            use std::cmp::Ordering::{Equal, Greater, Less};
+
+                            match Ord::cmp(&(child_slice_size - child_slice_offset), &(p_slice_size - p_slice_offset)) {
+                                Less => {
+                                    p_slice_offset += child_slice_size - child_slice_offset;
+
+                                    linked_pst = &child.subtree;
+                                    child = match linked_pst.children.get(&text_prefix[p_slice.0 + p_slice_offset]) {
+                                        Some(child) => child,
+                                        None => {
+                                            eprintln!("o");
+                                            return false;
+                                        }
+                                    };
+                                    cs1 = child.slice.1.unwrap_or(text_prefix.len());
+                                    child_slice_size = cs1 - child.slice.0;
+                                    child_slice_offset = 0;
+                                }
+                                Equal => {
+                                    linked_pst = &child.subtree;
+
+                                    i += 1;
+                                    if i >= p_slices.len() {
+                                        if !std::ptr::eq(linked_pst, suffix_link) {
+                                            eprintln!("p");
+                                            return false;
+                                        }
+                                        break;
+                                    }
+                                    p_slice = p_slices[i];
+                                    p_slice_size = p_slice.1 - p_slice.0;
+                                    p_slice_offset = 0;
+
+                                    child = match linked_pst.children.get(&text_prefix[p_slice.0]) {
+                                        Some(child) => child,
+                                        None => {
+                                            eprintln!("q");
+                                            return false;
+                                        }
+                                    };
+                                    cs1 = child.slice.1.unwrap_or(text_prefix.len());
+                                    child_slice_size = cs1 - child.slice.0;
+                                    child_slice_offset = 0;
+                                }
+                                Greater => {
+                                    child_slice_offset += p_slice_size - p_slice_offset;
+
+                                    i += 1;
+                                    if i >= p_slices.len() {
+                                        eprintln!("r");
+                                        return false;
+                                    }
+                                    p_slice = p_slices[i];
+                                    p_slice_size = p_slice.1 - p_slice.0;
+                                    p_slice_offset = 0;
+                                }
+                            }
+                        }
+                    }
+                }
+                None if !is_internal || is_root => {}
+                _ => {
+                    eprintln!("k");
+                    return false;
                 }
             }
         }
