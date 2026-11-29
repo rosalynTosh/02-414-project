@@ -11,10 +11,7 @@ pub(super) struct PSTChild<T: Eq + Hash + Copy + Debug> {
 #[derive(Debug)]
 pub(super) struct PartialSuffixTree<T: Eq + Hash + Copy + Debug> {
     pub(super) children: HashMap<T, PSTChild<T>>,
-
     pub(super) is_suffix: bool,
-    pub(super) start_index: Option<usize>,
-
     pub(super) suffix_link: Option<*mut PartialSuffixTree<T>>,
 }
 
@@ -31,15 +28,18 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                 let cs1 = child.slice.1.unwrap_or(text_prefix.len());
 
                 if !(child.slice.0 < cs1 && cs1 <= text_prefix.len()) {
-                    // return false;
+                    eprintln!("b");
+                    return false;
                 }
 
                 if *c != text_prefix[child.slice.0] {
-                    // return false;
+                    eprintln!("c");
+                    return false;
                 }
 
-                if child.subtree.children.len() == 1 {
-                    // return false;
+                if child.subtree.children.len() == 1 && !node.is_suffix {
+                    eprintln!("d");
+                    return false;
                 }
 
                 stack.push(({
@@ -50,10 +50,18 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
             }
 
             if node.is_suffix {
-                let suffix_index = node.start_index.unwrap_or(text_prefix.len());
+                let inv_suffix_index: usize = p_slices.iter().map(|(ps0, ps1)| ps1 - ps0).sum();
+
+                if inv_suffix_index > text_prefix.len() {
+                    eprintln!("j");
+                    return false;
+                }
+
+                let suffix_index = text_prefix.len() - inv_suffix_index;
 
                 if !missing_indices.remove(&suffix_index) {
-                    // return false;
+                    eprintln!("e");
+                    return false;
                 }
 
                 let mut i = suffix_index;
@@ -61,23 +69,22 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                     let slice_size = p_slice.1 - p_slice.0;
 
                     if i + slice_size > text_prefix.len() {
-                        // return false;
+                        eprintln!("f");
+                        return false;
                     }
 
                     if text_prefix[i..(i + slice_size)] != text_prefix[p_slice.0..p_slice.1] {
-                        // return false;
+                        eprintln!("g");
+                        return false;
                     }
 
                     i += slice_size;
-                }
-
-                if i != text_prefix.len() {
-                    // return false;
                 }
             }
         }
 
         if !missing_indices.is_empty() {
+            eprintln!("i");
             // return false;
         }
 
@@ -89,10 +96,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     pub fn init(first_char: T) -> Self {
         let mut init_child_node = PartialSuffixTree {
             children: HashMap::new(),
-
             is_suffix: true,
-            start_index: Some(0),
-
             suffix_link: None,
         };
         let init_child_node_ptr = &raw mut init_child_node;
@@ -104,10 +108,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         });
         let mut init_root_node = PartialSuffixTree {
             children: init_root_node_children,
-
             is_suffix: true,
-            start_index: None,
-
             suffix_link: None,
         };
         let init_root_node_ptr = &raw mut init_root_node;
@@ -121,26 +122,28 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         init_root_node
     }
 
-    fn into_suffix_tree_unchecked(self, text_len: usize) -> SuffixTree<T> {
+    fn into_suffix_tree_unchecked(self, text_len: usize, suffix_offset: usize) -> SuffixTree<T> {
         let mut children = HashMap::new();
 
         for (ch, child) in self.children {
+            let cs1 = child.slice.1.unwrap_or(text_len);
+
             children.insert(ch, STChild {
-                slice: (child.slice.0, child.slice.1.unwrap_or(text_len)),
-                subtree: child.subtree.into_suffix_tree_unchecked(text_len),
+                slice: (child.slice.0, cs1),
+                subtree: child.subtree.into_suffix_tree_unchecked(text_len, suffix_offset + (cs1 - child.slice.0)),
             });
         }
 
         SuffixTree {
             children,
-            suffix_index: self.is_suffix.then_some(self.start_index.unwrap_or(text_len)),
+            suffix_index: self.is_suffix.then_some(text_len - suffix_offset),
         }
     }
 
     pub fn into_suffix_tree(self, text: &[T]) -> SuffixTree<T> {
         requires!(self.is_consistent_with(text));
 
-        let suffix_tree = self.into_suffix_tree_unchecked(text.len());
+        let suffix_tree = self.into_suffix_tree_unchecked(text.len(), 0);
 
         eprintln!("\nSuffix tree:");
         dbg!(&suffix_tree);

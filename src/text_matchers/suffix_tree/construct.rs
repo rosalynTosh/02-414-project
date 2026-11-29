@@ -29,10 +29,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
 
                                 let mut child_node = PartialSuffixTree {
                                     children: HashMap::new(),
-
                                     is_suffix: true,
-                                    start_index: Some(i),
-
                                     suffix_link: None,
                                 };
                                 let child_node_ptr = &raw mut child_node;
@@ -105,10 +102,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
 
                             let mut this_child_node = PartialSuffixTree {
                                 children: HashMap::new(),
-
                                 is_suffix: true,
-                                start_index: Some(i),
-
                                 suffix_link: None,
                             };
                             let this_child_node_ptr = &raw mut this_child_node;
@@ -121,10 +115,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
 
                             let split_node = PartialSuffixTree {
                                 children: split_node_children,
-
                                 is_suffix: false,
-                                start_index: Some((*child).slice.0 + offset), // TODO: confirm correctness
-
                                 suffix_link: None,
                             };
 
@@ -180,7 +171,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                                     // This case can only occur if curr_node is the root node
                                     debug_assert!(std::ptr::eq(curr_node, &partial_suffix_tree));
 
-                                    unimplemented!();
+                                    break 'phase; // TODO: not sure if this is the right thing to do
                                 }
                             }
                         }
@@ -245,10 +236,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
 
                     let split_node = PartialSuffixTree {
                         children: HashMap::new(),
-
                         is_suffix: true,
-                        start_index: Some((*child).slice.0 + offset), // TODO: confirm correctness
-
                         suffix_link: None,
                     };
 
