@@ -23,17 +23,14 @@ impl<T: Eq + Hash + Copy> SuffixTree<T> {
         while let Some((p_slices, node)) = stack.pop() {
             for (c, child) in &node.children {
                 if !(child.slice.0 < child.slice.1 && child.slice.1 <= text.len()) {
-                    eprintln!("b");
                     return false;
                 }
 
                 if *c != text[child.slice.0] {
-                    eprintln!("c");
                     return false;
                 }
 
                 if child.subtree.children.len() == 1 && child.subtree.suffix_index.is_none() {
-                    eprintln!("d");
                     return false;
                 }
 
@@ -46,7 +43,6 @@ impl<T: Eq + Hash + Copy> SuffixTree<T> {
 
             if let Some(suffix_index) = node.suffix_index {
                 if !missing_indices.remove(&suffix_index) {
-                    eprintln!("e");
                     return false;
                 }
 
@@ -55,12 +51,10 @@ impl<T: Eq + Hash + Copy> SuffixTree<T> {
                     let slice_size = p_slice.1 - p_slice.0;
 
                     if i + slice_size > text.len() {
-                        eprintln!("f");
                         return false;
                     }
 
                     if text[i..(i + slice_size)] != text[p_slice.0..p_slice.1] {
-                        eprintln!("g");
                         return false;
                     }
 
@@ -68,14 +62,12 @@ impl<T: Eq + Hash + Copy> SuffixTree<T> {
                 }
 
                 if i != text.len() {
-                    eprintln!("h");
                     return false;
                 }
             }
         }
 
         if !missing_indices.is_empty() {
-            eprintln!("i");
             return false;
         }
 
