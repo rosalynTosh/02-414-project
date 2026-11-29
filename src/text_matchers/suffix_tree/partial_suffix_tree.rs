@@ -1,6 +1,6 @@
 use std::{collections::HashMap, hash::Hash};
 
-use crate::{ensures, requires, text_matchers::suffix_tree::{SuffixTree, suffix_tree::STChild}};
+use crate::{ensures, requires, text_matchers::suffix_tree::suffix_tree::{SuffixTree, STChild}};
 
 pub(super) struct PSTChild<T: Eq + Hash + Copy> {
     pub(super) slice: (usize, Option<usize>),

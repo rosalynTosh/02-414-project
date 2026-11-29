@@ -7,13 +7,11 @@ pub struct SuffixTreeMatcher<'t, T: Eq + Hash + Copy> {
     suffix_tree: SuffixTree<T>,
 }
 
-pub struct SuffixTreeIndexIterator<'m, 'p, 't, T: Eq + Hash + Copy> {
-    matcher: &'m SuffixTreeMatcher<'t, T>,
-    pattern: &'p [T],
+pub struct SuffixTreeIndexIterator<'m, T: Eq + Hash + Copy> {
     traversal_stack: Vec<&'m SuffixTree<T>>,
 }
 
-impl<'m, 'p, 't, T: Eq + Hash + Copy> Iterator for SuffixTreeIndexIterator<'m, 'p, 't, T> {
+impl<'m, 'p, 't, T: Eq + Hash + Copy> Iterator for SuffixTreeIndexIterator<'m, T> {
     type Item = usize;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -35,7 +33,7 @@ impl<'m, 'p, 't, T: Eq + Hash + Copy> Iterator for SuffixTreeIndexIterator<'m, '
 }
 
 impl<'t, T: Eq + Hash + Copy> TextMatcher<'t, T> for SuffixTreeMatcher<'t, T> {
-    type IndexIterator<'i, 'p> = SuffixTreeIndexIterator<'i, 'p, 't, T> where Self: 'i, T: 'p;
+    type IndexIterator<'i, 'p> = SuffixTreeIndexIterator<'i, T> where Self: 'i, T: 'p;
 
     fn from_text(text: &'t [T]) -> Option<SuffixTreeMatcher<'t, T>> {
         Some(SuffixTreeMatcher {
@@ -56,8 +54,6 @@ impl<'t, T: Eq + Hash + Copy> TextMatcher<'t, T> for SuffixTreeMatcher<'t, T> {
                     if self.text[child.slice.0..(child.slice.0 + slice_size)] != pattern[p..(p + slice_size)] {
                         // No matches
                         return SuffixTreeIndexIterator {
-                            matcher: self,
-                            pattern,
                             traversal_stack: Vec::new(),
                         };
                     }
@@ -68,8 +64,6 @@ impl<'t, T: Eq + Hash + Copy> TextMatcher<'t, T> for SuffixTreeMatcher<'t, T> {
                 None => {
                     // No matches
                     return SuffixTreeIndexIterator {
-                        matcher: self,
-                        pattern,
                         traversal_stack: Vec::new(),
                     };
                 }
@@ -77,8 +71,6 @@ impl<'t, T: Eq + Hash + Copy> TextMatcher<'t, T> for SuffixTreeMatcher<'t, T> {
         }
 
         return SuffixTreeIndexIterator {
-            matcher: self,
-            pattern,
             traversal_stack: vec![suffix_tree],
         };
     }
