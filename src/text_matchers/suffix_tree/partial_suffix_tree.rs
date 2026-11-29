@@ -103,7 +103,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                 }
                                 Some(node) => {
                                     if seen.contains(&(node as *const _)) {
-                                        eprintln!("t");
+                                        eprintln!("t {:?} {:?} {:?}", node, seen, suffix_link);
                                         return false;
                                     }
 
@@ -119,6 +119,8 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                             return false;
                         }
                     } else {
+                        eprintln!("--");
+
                         let mut p_slice = p_slices[0];
                         let mut i: usize = 0;
                         let mut p_slice_size = p_slice.1 - p_slice.0;
@@ -128,10 +130,11 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                             i += 1;
                             p_slice = p_slices[i];
                             p_slice_size = p_slice.1 - p_slice.0;
+                            p_slice_offset = 0;
                         }
 
                         let mut linked_pst = self;
-                        let mut child = match linked_pst.children.get(&text_prefix[p_slice.0 + 1]) {
+                        let mut child = match linked_pst.children.get(&text_prefix[p_slice.0 + p_slice_offset]) {
                             Some(child) => child,
                             None => {
                                 eprintln!("n");
@@ -147,6 +150,8 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                             match Ord::cmp(&(child_slice_size - child_slice_offset), &(p_slice_size - p_slice_offset)) {
                                 Less => {
+                                    eprintln!("Less {:?} {:?}", &text_prefix[child.slice.0 + child_slice_offset..cs1], &text_prefix[p_slice.0 + p_slice_offset..p_slice.1]);
+
                                     p_slice_offset += child_slice_size - child_slice_offset;
 
                                     linked_pst = &child.subtree;
@@ -162,12 +167,14 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                     child_slice_offset = 0;
                                 }
                                 Equal => {
+                                    eprintln!("Equal {:?} {:?}", &text_prefix[child.slice.0 + child_slice_offset..cs1], &text_prefix[p_slice.0 + p_slice_offset..p_slice.1]);
+
                                     linked_pst = &child.subtree;
 
                                     i += 1;
                                     if i >= p_slices.len() {
                                         if !std::ptr::eq(linked_pst, suffix_link) {
-                                            eprintln!("p");
+                                            eprintln!("p {:?} {:?}", &raw const linked_pst, suffix_link);
                                             return false;
                                         }
                                         break;
@@ -188,6 +195,8 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                     child_slice_offset = 0;
                                 }
                                 Greater => {
+                                    eprintln!("Greater {:?} {:?}", &text_prefix[child.slice.0 + child_slice_offset..cs1], &text_prefix[p_slice.0 + p_slice_offset..p_slice.1]);
+
                                     child_slice_offset += p_slice_size - p_slice_offset;
 
                                     i += 1;
@@ -212,7 +221,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         }
 
         if !missing_indices.is_empty() {
-            eprintln!("i");
+            eprintln!("i {:?}", missing_indices);
             // return false;
         }
 
