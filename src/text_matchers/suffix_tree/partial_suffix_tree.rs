@@ -148,6 +148,10 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                         loop {
                             use std::cmp::Ordering::{Equal, Greater, Less};
 
+                            eprintln!("p_slices: {:?}", p_slices);
+                            eprintln!("p_slice: {:?}; i: {}; p_slice_size: {}; p_slice_offset: {}", p_slice, i, p_slice_size, p_slice_offset);
+                            eprintln!("linked_pst: {:?}; child: {:?}; child_slice_offset: {}", linked_pst as *const _, child, child_slice_offset);
+
                             match Ord::cmp(&(child_slice_size - child_slice_offset), &(p_slice_size - p_slice_offset)) {
                                 Less => {
                                     eprintln!("Less {:?} {:?}", &text_prefix[child.slice.0 + child_slice_offset..cs1], &text_prefix[p_slice.0 + p_slice_offset..p_slice.1]);
@@ -169,12 +173,16 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                 Equal => {
                                     eprintln!("Equal {:?} {:?}", &text_prefix[child.slice.0 + child_slice_offset..cs1], &text_prefix[p_slice.0 + p_slice_offset..p_slice.1]);
 
+                                    eprintln!("child subtree before: {:?}", &child.subtree as *const _);
+                                    eprintln!("l before: {:?}", linked_pst as *const _);
                                     linked_pst = &child.subtree;
+                                    eprintln!("child subtree after: {:?}", &child.subtree as *const _);
+                                    eprintln!("l after: {:?}", linked_pst as *const _);
 
                                     i += 1;
                                     if i >= p_slices.len() {
                                         if !std::ptr::eq(linked_pst, suffix_link) {
-                                            eprintln!("p {:?} {:?}", &raw const linked_pst, suffix_link);
+                                            eprintln!("p {:?} {:?}", linked_pst as *const _, suffix_link);
                                             return false;
                                         }
                                         break;

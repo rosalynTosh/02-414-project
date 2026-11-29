@@ -77,6 +77,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                         }
                     }
                     Some((child, offset)) => {
+                        debug_assert!(0 < offset && offset < (*child).slice.1.unwrap_or(i) - (*child).slice.0);
                         debug_assert!(std::ptr::eq((*curr_node).children.get(&text[(*child).slice.0]).unwrap(), child));
 
                         if &text[(*child).slice.0 + offset] == ch {
@@ -85,7 +86,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                             eprintln!("Case D: {:?} {:?} {}", *curr_node, *child, offset);
 
                             match (*child).slice.1 {
-                                Some(cs1) if offset + 1 == cs1 - (*child).slice.0 => {
+                                Some(cs1) if cs1 - (*child).slice.0 == offset + 1 => {
                                     last_phase_final_node = &raw mut (*child).subtree;
                                     last_phase_final_child_offset = None;
                                 }
@@ -131,7 +132,6 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
 
                             if let Some(lbt) = link_back_to {
                                 (*lbt).suffix_link = Some(&raw mut (*child).subtree);
-                                link_back_to = None;
                             }
 
                             match (*curr_node).suffix_link {
@@ -140,7 +140,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
 
                                     let mut next_node = ptr;
                                     let mut j: usize = 0;
-                                    while j < offset {
+                                    loop {
                                         let wrapped_nc = (*next_node).children.get_mut(&text[(*child).slice.0 + j]);
 
                                         // We can safely unwrap this; why is left as an exercise to the reader (TODO)
@@ -185,11 +185,61 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                                     // This case can only occur if curr_node is the root node
                                     debug_assert!(std::ptr::eq(curr_node, &partial_suffix_tree));
 
-                                    last_phase_final_node = &raw mut (*child).subtree;
-                                    last_phase_final_child_offset = None;
-                                    (*child).subtree.suffix_link = Some(curr_node);
+                                    // Need to walk `offset - 1` characters down root, skipping first
 
-                                    break 'phase; // TODO: not sure if this is the right thing to do
+                                    let mut next_node = &raw mut partial_suffix_tree;
+                                    let mut j: usize = 1;
+                                    loop {
+                                        let wrapped_nc = (*next_node).children.get_mut(&text[(*child).slice.0 + j]);
+
+                                        // We can safely unwrap this; why is left as an exercise to the reader (TODO)
+                                        let next_child = wrapped_nc.unwrap();
+
+                                        match (next_child.slice.1, offset - j) {
+                                            (_, 0) => {
+                                                curr_node = next_node;
+                                                curr_child_offset = None;
+                                                link_back_to = Some(&raw mut (*child).subtree);
+                                                (*child).subtree.suffix_link = Some(curr_node);
+                                                dbg!(&partial_suffix_tree);
+                                                continue 'phase;
+                                            }
+                                            (Some(ncs1), _) => {
+                                                let ncs_size = ncs1 - next_child.slice.0;
+
+                                                match Ord::cmp(&ncs_size, &(offset - j)) {
+                                                    Less => {
+                                                        next_node = &raw mut next_child.subtree;
+                                                        j += ncs_size;
+                                                    }
+                                                    Equal => {
+                                                        curr_node = &raw mut next_child.subtree;
+                                                        curr_child_offset = None;
+                                                        link_back_to = Some(&raw mut (*child).subtree);
+                                                        (*child).subtree.suffix_link = Some(curr_node);
+                                                        dbg!(&partial_suffix_tree);
+                                                        continue 'phase;
+                                                    }
+                                                    Greater => {
+                                                        curr_node = next_node;
+                                                        curr_child_offset = Some((&raw mut *next_child, offset - j));
+                                                        link_back_to = Some(&raw mut (*child).subtree);
+                                                        (*child).subtree.suffix_link = Some(curr_node);
+                                                        dbg!(&partial_suffix_tree);
+                                                        continue 'phase;
+                                                    }
+                                                }
+                                            }
+                                            (None, _) => {
+                                                curr_node = next_node;
+                                                curr_child_offset = Some((&raw mut *next_child, offset - j));
+                                                link_back_to = Some(&raw mut (*child).subtree);
+                                                (*child).subtree.suffix_link = Some(curr_node);
+                                                dbg!(&partial_suffix_tree);
+                                                continue 'phase;
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -254,6 +304,9 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
 
                     eprintln!("Case E");
 
+                    debug_assert!(0 < offset && offset < (*child).slice.1.unwrap_or(text.len()) - (*child).slice.0);
+                    debug_assert!(std::ptr::eq((*curr_node).children.get(&text[(*child).slice.0]).unwrap(), child));
+
                     let old_cs1 = (*child).slice.1;
                     (*child).slice.1 = Some((*child).slice.0 + offset);
 
@@ -273,7 +326,6 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                     #[cfg(debug_assertions)]
                     if let Some(lbt) = link_back_to {
                         (*lbt).suffix_link = Some(curr_node);
-                        link_back_to = None;
                     }
 
                     match (*curr_node).suffix_link {
@@ -282,7 +334,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
 
                             let mut next_node = ptr;
                             let mut j: usize = 0;
-                            while j < offset {
+                            loop {
                                 let wrapped_nc = (*next_node).children.get_mut(&text[(*child).slice.0 + j]);
 
                                 // We can safely unwrap this; why is left as an exercise to the reader (TODO)
@@ -336,12 +388,73 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                             // This case can only occur if curr_node is the root node
                             debug_assert!(std::ptr::eq(curr_node, &partial_suffix_tree));
 
-                            #[cfg(debug_assertions)]
-                            {
-                                (*child).subtree.suffix_link = Some(curr_node);
-                            }
+                            // Need to walk `offset - 1` characters down root, skipping first
 
-                            break 'phase; // TODO: not sure if this is correct
+                            let mut next_node = &raw mut partial_suffix_tree;
+                            let mut j: usize = 1;
+                            loop {
+                                let wrapped_nc = (*next_node).children.get_mut(&text[(*child).slice.0 + j]);
+
+                                // We can safely unwrap this; why is left as an exercise to the reader (TODO)
+                                let next_child = wrapped_nc.unwrap();
+
+                                match (next_child.slice.1, offset - j) {
+                                    (_, 0) => {
+                                        curr_node = next_node;
+                                        curr_child_offset = None;
+                                        #[cfg(debug_assertions)]
+                                        {
+                                            link_back_to = Some(&raw mut (*child).subtree);
+                                            (*child).subtree.suffix_link = Some(curr_node);
+                                        }
+                                        dbg!(&partial_suffix_tree);
+                                        continue 'phase;
+                                    }
+                                    (Some(ncs1), _) => {
+                                        let ncs_size = ncs1 - next_child.slice.0;
+
+                                        match Ord::cmp(&ncs_size, &(offset - j)) {
+                                            Less => {
+                                                next_node = &raw mut next_child.subtree;
+                                                j += ncs_size;
+                                            }
+                                            Equal => {
+                                                curr_node = &raw mut next_child.subtree;
+                                                curr_child_offset = None;
+                                                #[cfg(debug_assertions)]
+                                                {
+                                                    link_back_to = Some(&raw mut (*child).subtree);
+                                                    (*child).subtree.suffix_link = Some(curr_node);
+                                                }
+                                                dbg!(&partial_suffix_tree);
+                                                continue 'phase;
+                                            }
+                                            Greater => {
+                                                curr_node = next_node;
+                                                curr_child_offset = Some((&raw mut *next_child, offset - j));
+                                                #[cfg(debug_assertions)]
+                                                {
+                                                    link_back_to = Some(&raw mut (*child).subtree);
+                                                    (*child).subtree.suffix_link = Some(curr_node);
+                                                }
+                                                dbg!(&partial_suffix_tree);
+                                                continue 'phase;
+                                            }
+                                        }
+                                    }
+                                    (None, _) => {
+                                        curr_node = next_node;
+                                        curr_child_offset = Some((&raw mut *next_child, offset - j));
+                                        #[cfg(debug_assertions)]
+                                        {
+                                            link_back_to = Some(&raw mut (*child).subtree);
+                                            (*child).subtree.suffix_link = Some(curr_node);
+                                        }
+                                        dbg!(&partial_suffix_tree);
+                                        continue 'phase;
+                                    }
+                                }
+                            }
                         }
                     }
                 }
