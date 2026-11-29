@@ -1,3 +1,5 @@
+mod macros;
+
 mod pattern_matcher;
 mod pattern_matchers;
 
