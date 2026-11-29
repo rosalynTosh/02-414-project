@@ -1,21 +1,19 @@
-#[cfg(debug_assertions)]
-use std::fmt::Debug;
 use std::{collections::HashMap, hash::Hash};
 
 #[derive(Debug)]
-pub struct STChild<T: Eq + Hash + Copy + Debug> {
+pub struct STChild<T: Eq + Hash + Copy> {
     pub slice: (usize, usize),
     pub subtree: SuffixTree<T>,
 }
 
 #[derive(Debug)]
-pub struct SuffixTree<T: Eq + Hash + Copy + Debug> {
+pub struct SuffixTree<T: Eq + Hash + Copy> {
     pub children: HashMap<T, STChild<T>>,
     pub suffix_index: Option<usize>,
 }
 
 #[cfg(debug_assertions)]
-impl<T: Eq + Hash + Copy + Debug> SuffixTree<T> {
+impl<T: Eq + Hash + Copy> SuffixTree<T> {
     pub fn is_consistent_with(&self, text: &[T]) -> bool {
         use std::{collections::HashSet};
 

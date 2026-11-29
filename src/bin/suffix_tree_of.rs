@@ -11,7 +11,9 @@ fn main() -> io::Result<()> {
 
     let input_chars = input.chars().collect::<Vec<_>>();
 
-    construct_suffix_tree(&input_chars[..(&input_chars.len() - 1)]);
+    let suffix_tree = construct_suffix_tree(&input_chars[..(&input_chars.len() - 1)]);
+
+    dbg!(suffix_tree);
 
     Ok(())
 }
