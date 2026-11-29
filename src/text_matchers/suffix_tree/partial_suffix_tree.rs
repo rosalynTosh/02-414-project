@@ -40,7 +40,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                     return false;
                 }
 
-                if child.subtree.children.len() == 1 && !node.is_suffix {
+                if child.subtree.children.len() == 1 && !child.subtree.is_suffix {
                     eprintln!("d");
                     return false;
                 }

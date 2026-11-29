@@ -34,7 +34,7 @@ impl<T: Eq + Hash + Copy + Debug> SuffixTree<T> {
                     return false;
                 }
 
-                if child.subtree.children.len() == 1 && node.suffix_index.is_none() {
+                if child.subtree.children.len() == 1 && child.subtree.suffix_index.is_none() {
                     eprintln!("d");
                     return false;
                 }
