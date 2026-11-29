@@ -13,8 +13,6 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
         eprintln!("Phase {} ({:?}):", i, ch);
 
         unsafe {
-            let mut suffix_link_chain: Vec<*mut PartialSuffixTree<T>> = Vec::new();
-
             let mut curr_node = last_phase_final_node;
             let mut curr_child_offset = last_phase_final_child_offset;
 
@@ -25,21 +23,18 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                             None => {
                                 // Case B
 
-                                eprintln!("Case B");
+                                eprintln!("Case B: {:?}", *curr_node);
 
-                                let mut child_node = PartialSuffixTree {
+                                let child_node = PartialSuffixTree {
                                     children: HashMap::new(),
                                     is_suffix: true,
                                     suffix_link: None,
                                 };
-                                let child_node_ptr = &raw mut child_node;
 
                                 (*curr_node).children.insert(*ch, PSTChild {
                                     slice: (i, None),
                                     subtree: child_node,
                                 });
-
-                                suffix_link_chain.push(child_node_ptr);
 
                                 match (*curr_node).suffix_link {
                                     Some(ptr) => {
@@ -57,7 +52,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                             Some(child) => {
                                 // Case C
 
-                                eprintln!("Case C");
+                                eprintln!("Case C: {:?}", *curr_node);
 
                                 match child.slice.1 {
                                     Some(cs1) if cs1 - child.slice.0 == 1 => {
@@ -78,10 +73,10 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                         if &text[(*child).slice.0 + offset] == ch {
                             // Case D
 
-                            eprintln!("Case D");
+                            eprintln!("Case D: {:?} {:?} {}", *curr_node, *child, offset);
 
                             match (*child).slice.1 {
-                                Some(cs1) if cs1 - (*child).slice.0 == offset + 1 => {
+                                Some(cs1) if offset + 1 == cs1 - (*child).slice.0 => {
                                     last_phase_final_node = &raw mut (*child).subtree;
                                     last_phase_final_child_offset = None;
                                 }
@@ -95,7 +90,7 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                         } else {
                             // Case E
 
-                            eprintln!("Case E");
+                            eprintln!("Case E: {:?} {:?} {}", *curr_node, *child, offset);
 
                             let old_cs1 = (*child).slice.1;
                             (*child).slice.1 = Some((*child).slice.0 + offset);
@@ -125,8 +120,6 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                                 subtree: old_child_node,
                             });
 
-                            suffix_link_chain.push(&raw mut (*child).subtree);
-
                             match (*curr_node).suffix_link {
                                 Some(ptr) => {
                                     // Need to walk `offset` characters down from ptr
@@ -151,11 +144,13 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                                                     Equal => {
                                                         curr_node = &raw mut next_child.subtree;
                                                         curr_child_offset = None;
+                                                        (*child).subtree.suffix_link = Some(curr_node);
                                                         continue 'phase;
                                                     }
                                                     Greater => {
                                                         curr_node = &raw mut next_child.subtree;
                                                         curr_child_offset = Some((&raw mut *next_child, offset - j));
+                                                        (*child).subtree.suffix_link = Some(curr_node);
                                                         continue 'phase;
                                                     }
                                                 }
@@ -170,18 +165,16 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                                     // This case can only occur if curr_node is the root node
                                     debug_assert!(std::ptr::eq(curr_node, &partial_suffix_tree));
 
+                                    last_phase_final_node = curr_node;
+                                    last_phase_final_child_offset = None;
+                                    (*child).subtree.suffix_link = Some(curr_node);
+
                                     break 'phase; // TODO: not sure if this is the right thing to do
                                 }
                             }
                         }
                     }
                 }
-            }
-
-            let mut prev_node_ptr = last_phase_final_node; // TODO
-            for next_node_ptr in suffix_link_chain {
-                (*next_node_ptr).suffix_link = Some(prev_node_ptr);
-                prev_node_ptr = next_node_ptr;
             }
         }
 
@@ -196,8 +189,6 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
 
     unsafe {
         #[cfg(debug_assertions)]
-        let mut suffix_link_chain: Vec<*mut PartialSuffixTree<T>> = Vec::new();
-
         let mut curr_node = last_phase_final_node;
         let mut curr_child_offset = last_phase_final_child_offset;
 
@@ -249,9 +240,6 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                         subtree: old_child_node,
                     });
 
-                    #[cfg(debug_assertions)]
-                    suffix_link_chain.push(&raw mut (*child).subtree);
-
                     match (*curr_node).suffix_link {
                         Some(ptr) => {
                             // Need to walk `offset` characters down from ptr
@@ -276,11 +264,19 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                                             Equal => {
                                                 curr_node = &raw mut next_child.subtree;
                                                 curr_child_offset = None;
+                                                #[cfg(debug_assertions)]
+                                                {
+                                                    (*child).subtree.suffix_link = Some(curr_node);
+                                                }
                                                 continue 'phase;
                                             }
                                             Greater => {
                                                 curr_node = &raw mut next_child.subtree;
                                                 curr_child_offset = Some((&raw mut *next_child, offset - j));
+                                                #[cfg(debug_assertions)]
+                                                {
+                                                    (*child).subtree.suffix_link = Some(curr_node);
+                                                }
                                                 continue 'phase;
                                             }
                                         }
@@ -295,6 +291,13 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                             // This case can only occur if curr_node is the root node
                             debug_assert!(std::ptr::eq(curr_node, &partial_suffix_tree));
 
+                            eprintln!("{:?} {:?}", curr_node, &raw const partial_suffix_tree);
+                            
+                            #[cfg(debug_assertions)]
+                            {
+                                (*child).subtree.suffix_link = Some(curr_node);
+                            }
+
                             // unimplemented!();
 
                             break 'phase; // TODO: not sure if this is correct
@@ -303,18 +306,9 @@ pub fn construct_suffix_tree<T: Eq + Hash + Copy + Debug>(text: &[T]) -> SuffixT
                 }
             }
         }
-        
-        #[cfg(debug_assertions)]
-        {
-            let mut prev_node_ptr = last_phase_final_node; // TODO
-            for next_node_ptr in suffix_link_chain {
-                (*next_node_ptr).suffix_link = Some(prev_node_ptr);
-                prev_node_ptr = next_node_ptr;
-            }
-        }
     }
 
     dbg!(&partial_suffix_tree);
 
-    partial_suffix_tree.into_suffix_tree(text)
+    partial_suffix_tree.to_suffix_tree(text)
 }

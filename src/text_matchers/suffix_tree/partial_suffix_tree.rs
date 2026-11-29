@@ -31,7 +31,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                 let cs1 = child.slice.1.unwrap_or(text_prefix.len());
 
                 if !(child.slice.0 < cs1 && cs1 <= text_prefix.len()) {
-                    eprintln!("b");
+                    eprintln!("b {} {} {}", child.slice.0, cs1, text_prefix.len());
                     return false;
                 }
 
@@ -90,9 +90,32 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
             match node.suffix_link {
                 Some(suffix_link) if is_internal && !is_root => {
+                    unsafe {
+                        let mut seen: HashSet<*const PartialSuffixTree<T>> = HashSet::new();
+                        let mut curr_node = suffix_link;
+                        while !std::ptr::eq(curr_node, self) {
+                            seen.insert(curr_node as *const _);
+
+                            match (*curr_node).suffix_link {
+                                None => {
+                                    eprintln!("s");
+                                    return false;
+                                }
+                                Some(node) => {
+                                    if seen.contains(&(node as *const _)) {
+                                        eprintln!("t");
+                                        return false;
+                                    }
+
+                                    curr_node = node;
+                                }
+                            }
+                        }
+                    }
+
                     if p_slices[0].0 + 1 == p_slices[0].1 && p_slices.len() == 1 {
                         if !std::ptr::eq(suffix_link, self) {
-                            eprintln!("m");
+                            eprintln!("m {:?} {:?}", suffix_link, &raw const self);
                             return false;
                         }
                     } else {
@@ -227,15 +250,15 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         init_root_node
     }
 
-    fn into_suffix_tree_unchecked(self, text_len: usize, suffix_offset: usize) -> SuffixTree<T> {
+    fn to_suffix_tree_unchecked(&self, text_len: usize, suffix_offset: usize) -> SuffixTree<T> {
         let mut children = HashMap::new();
 
-        for (ch, child) in self.children {
+        for (ch, child) in &self.children {
             let cs1 = child.slice.1.unwrap_or(text_len);
 
-            children.insert(ch, STChild {
+            children.insert(*ch, STChild {
                 slice: (child.slice.0, cs1),
-                subtree: child.subtree.into_suffix_tree_unchecked(text_len, suffix_offset + (cs1 - child.slice.0)),
+                subtree: child.subtree.to_suffix_tree_unchecked(text_len, suffix_offset + (cs1 - child.slice.0)),
             });
         }
 
@@ -245,10 +268,10 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         }
     }
 
-    pub fn into_suffix_tree(self, text: &[T]) -> SuffixTree<T> {
+    pub fn to_suffix_tree(&self, text: &[T]) -> SuffixTree<T> {
         requires!(self.is_consistent_with(text));
 
-        let suffix_tree = self.into_suffix_tree_unchecked(text.len(), 0);
+        let suffix_tree = self.to_suffix_tree_unchecked(text.len(), 0);
 
         eprintln!("\nSuffix tree:");
         dbg!(&suffix_tree);
