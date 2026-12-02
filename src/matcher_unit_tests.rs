@@ -99,9 +99,18 @@ macro_rules! matcher_unit_tests {
             assert_matcher_case!($Matcher, "xy", "yyxy", &[2]);
             assert_matcher_case!($Matcher, "xy", "yyyx", &[]);
             assert_matcher_case!($Matcher, "xy", "yyyy", &[]);
+
             assert_matcher_case!($Matcher, "xy", "xz", &[]);
             assert_matcher_case!($Matcher, "xy", "xyz", &[0]);
             assert_matcher_case!($Matcher, "xy", "zxy", &[1]);
+
+            assert_matcher_case!($Matcher, "xy", "xxyz", &[1]);
+            assert_matcher_case!($Matcher, "xy", "xyxz", &[0]);
+            assert_matcher_case!($Matcher, "xy", "xyyz", &[0]);
+            assert_matcher_case!($Matcher, "xy", "xyzx", &[0]);
+            assert_matcher_case!($Matcher, "xy", "xyzy", &[0]);
+            assert_matcher_case!($Matcher, "xy", "xyzz", &[0]);
+            assert_matcher_case!($Matcher, "xy", "xyzw", &[0]);
         }
 
         #[test]
@@ -139,25 +148,33 @@ macro_rules! matcher_unit_tests {
         fn suffix_tree_tricky_cases() {
             // For the suffix tree tricky cases, we don't care much about the pattern, we just need the suffix tree to be constructed without assertions failing
 
-            assert_matcher_case!($Matcher, "", "a", &[0, 1]);
-            assert_matcher_case!($Matcher, "", "aa", &[0, 1, 2]);
-            assert_matcher_case!($Matcher, "", "aaa", &[0, 1, 2, 3]);
-            assert_matcher_case!($Matcher, "", "aaaa", &[0, 1, 2, 3, 4]);
-            assert_matcher_case!($Matcher, "", "aaaaa", &[0, 1, 2, 3, 4, 5]);
-            assert_matcher_case!($Matcher, "", "aaaaaa", &[0, 1, 2, 3, 4, 5, 6]);
-            assert_matcher_case!($Matcher, "", "ab", &[0, 1, 2]);
-            assert_matcher_case!($Matcher, "", "aab", &[0, 1, 2, 3]);
-            assert_matcher_case!($Matcher, "", "aaab", &[0, 1, 2, 3, 4]);
-            assert_matcher_case!($Matcher, "", "aaaab", &[0, 1, 2, 3, 4, 5]);
-            assert_matcher_case!($Matcher, "", "aaaaab", &[0, 1, 2, 3, 4, 5, 6]);
-            assert_matcher_case!($Matcher, "", "aaaaaab", &[0, 1, 2, 3, 4, 5, 6, 7]);
+            let cases = [
+                "a",
+                "aa",
+                "aaa",
+                "aaaa",
+                "aaaaa",
+                "aaaaaa",
+                "ab",
+                "aab",
+                "aaab",
+                "aaaab",
+                "aaaaab",
+                "aaaaaab",
 
-            assert_matcher_case!($Matcher, "", "abaabba", &[0, 1, 2, 3, 4, 5, 6, 7]);
-            assert_matcher_case!($Matcher, "", "xyxy", &[0, 1, 2, 3, 4]);
-            assert_matcher_case!($Matcher, "", "xyxyz", &[0, 1, 2, 3, 4, 5]);
-            assert_matcher_case!($Matcher, "", "abaaba", &[0, 1, 2, 3, 4, 5, 6]);
-            assert_matcher_case!($Matcher, "", "abbacabaa", &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-            assert_matcher_case!($Matcher, "", "xyzwxyzu", &[0, 1, 2, 3, 4, 5, 6, 7, 8]);
+                "abaabba",
+                "xyxy",
+                "xyxyz",
+                "xyxyxyz",
+                "abaaba",
+                "abbacabaa",
+                "xyzwxyzu",
+            ];
+            
+            for case in cases {
+                assert_matcher_case!($Matcher, "", case, (0..=case.len()).collect::<Vec<_>>());
+                assert_matcher_case!($Matcher, case, case, &[0]);
+            }
 
             assert_matcher_case!($Matcher, "0", "01110111111111001110", &[0, 4, 14, 15, 19]);
             assert_matcher_case!($Matcher, "1", "01110111111111001110", &[1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 18]);
