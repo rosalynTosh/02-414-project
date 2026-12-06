@@ -1,5 +1,6 @@
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
+/// Implements the naive exact matching algorithm as a [`PatternMatcher`].
 pub struct NaiveMatcher<'p, T: Eq> {
     pattern: &'p [T],
 }

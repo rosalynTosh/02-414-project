@@ -1,5 +1,6 @@
 use crate::{text_matcher::TextMatcher, text_matcher_unit_tests};
 
+/// Implements the naive exact matching algorithm as a [`TextMatcher`].
 pub struct NaiveMatcher<'t, T: Eq> {
     text: &'t [T],
 }

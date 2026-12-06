@@ -1,5 +1,14 @@
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
+/// Constructs a Z-array from a string (or slice).
+/// 
+/// The Z-array of a string `string` is an array of nonnegative integers with certain properties that make it useful for quickly finding matches. Specifically, if the `i`th element in the Z-array is `z`, then `z` is the largest integer such that `string[0..z] == string[i..i + z]` holds.
+/// 
+/// This function takes `string` in the form of a slice over a type `T`. If you want to pass a [`String`]/[`str`] to the function, you can take several approaches:
+/// 1. You could call [`str::chars`] on the string, collect the [`char`]s into a [`Vec`], and pass it as a slice of chars
+/// 2. You could call [`str::as_bytes`] and pass the slice of [`u8`]s
+/// 
+/// The [`str::as_bytes`] approach is fastest, since it's just returning a reference to the same slice of memory used by the [`str`]. However, the Z-array will count in bytes of UTF-8 rather than characters or graphemes, which may not be intuitive in some cases. The [`str::chars`] approach requires allocating a new collection of [`char`]s, so it takes an additional amount of time and space linear to the length of `string`.
 pub fn construct_z_array<T: Eq>(str: &[T]) -> Vec<usize> {
     let size = str.len();
 
@@ -71,6 +80,7 @@ pub fn construct_z_array<T: Eq>(str: &[T]) -> Vec<usize> {
     z_array
 }
 
+/// Implements the Z-algorithm as a [`PatternMatcher`].
 pub struct ZAlgorithmMatcher<'p, T: Eq> {
     pattern: &'p [T],
     trunc_z_array: Vec<usize>,

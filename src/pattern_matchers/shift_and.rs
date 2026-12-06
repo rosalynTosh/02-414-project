@@ -2,6 +2,7 @@ use std::{collections::HashMap, hash::Hash};
 
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
+/// Implements the Shift-And algorithm as a [`PatternMatcher`].
 pub struct ShiftAndMatcher<'p, T: Eq + Hash + Copy> {
     pattern: &'p [T],
     pattern_bitstrings: HashMap<T, u64>,

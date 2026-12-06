@@ -1,5 +1,6 @@
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
+/// Implements Knuth-Morris-Pratt via DFAs as a [`PatternMatcher`].
 pub struct KmpMemoMatcher<'p, T: Eq> {
     pattern: &'p [T],
     memo: Vec<usize>,
