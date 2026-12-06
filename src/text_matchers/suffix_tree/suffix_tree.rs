@@ -1,15 +1,15 @@
 use std::{collections::HashMap, hash::Hash};
 
 #[derive(Debug)]
-pub struct STChild<T: Eq + Hash + Copy> {
-    pub slice: (usize, usize),
-    pub subtree: SuffixTree<T>,
+pub(crate) struct STChild<T: Eq + Hash + Copy> {
+    pub(crate) slice: (usize, usize),
+    pub(crate) subtree: SuffixTree<T>,
 }
 
 #[derive(Debug)]
 pub struct SuffixTree<T: Eq + Hash + Copy> {
-    pub children: HashMap<T, STChild<T>>,
-    pub suffix_index: Option<usize>,
+    pub(crate) children: HashMap<T, STChild<T>>,
+    pub(crate) suffix_index: Option<usize>,
 }
 
 #[cfg(debug_assertions)]

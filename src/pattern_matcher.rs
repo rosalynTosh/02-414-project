@@ -1,3 +1,4 @@
+/// Preprocesses a pattern in some way, providing a function which finds exact matches of that pattern in a text and returns an iterator over the indices it appears at.
 pub trait PatternMatcher<'p, T: 'p>: Sized {
     type IndexIterator<'i, 't>: Iterator<Item = usize> where Self: 'i, T: 't;
 
@@ -33,7 +34,7 @@ macro_rules! pattern_matcher_unit_tests {
         mod tests {
             use super::*;
             use crate::assert_pattern_matcher_case as assert_matcher_case;
-            use crate::matcher_unit_tests;
+            use crate::matcher_unit_tests::matcher_unit_tests;
 
             matcher_unit_tests!($Matcher);
         }

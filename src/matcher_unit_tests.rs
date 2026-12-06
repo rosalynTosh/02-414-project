@@ -1,4 +1,4 @@
-#[macro_export]
+#[cfg(test)]
 macro_rules! matcher_unit_tests {
     ( $Matcher:ident ) => {
         #[test]
@@ -181,3 +181,6 @@ macro_rules! matcher_unit_tests {
         }
     };
 }
+
+#[cfg(test)]
+pub(crate) use matcher_unit_tests;

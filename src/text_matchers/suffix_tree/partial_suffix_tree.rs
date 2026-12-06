@@ -1,10 +1,10 @@
 #[cfg(debug_assertions)]
 use core::panic;
-#[cfg(debug_assertions)]
 use std::fmt::Debug;
 use std::{cmp::Ordering::{Equal, Greater, Less}, collections::HashMap, debug_assert, hash::Hash};
 
-use crate::{ensures, requires, text_matchers::suffix_tree::suffix_tree::{SuffixTree, STChild}};
+use crate::macros::{ensures, ensures_consistent_with, requires, requires_consistent_with};
+use crate::{text_matchers::suffix_tree::suffix_tree::{SuffixTree, STChild}};
 
 #[derive(Debug)]
 pub(super) struct PSTChild<T: Eq + Hash + Copy> {
@@ -250,30 +250,6 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     }
 }
 
-#[macro_export]
-macro_rules! debug_assert_consistent_with {
-    ( $pst:expr, $text_prefix:expr ) => {
-        #[cfg(debug_assertions)]
-        $pst.assert_consistent_with($text_prefix);
-    };
-}
-
-#[macro_export]
-macro_rules! requires_consistent_with {
-    ( $pst:expr, $text_prefix:expr ) => {
-        #[cfg(debug_assertions)]
-        $pst.assert_consistent_with($text_prefix);
-    };
-}
-
-#[macro_export]
-macro_rules! ensures_consistent_with {
-    ( $pst:expr, $text_prefix:expr ) => {
-        #[cfg(debug_assertions)]
-        $pst.assert_consistent_with($text_prefix);
-    };
-}
-
 struct WalkDown<T: Eq + Hash + Copy + Debug> {
     node: *mut PSTInner<T>,
     child_offset: Option<(*mut PSTChild<T>, usize)>,
@@ -313,6 +289,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
         let suffix_tree = self.inner.to_suffix_tree_unchecked(text.len(), 0);
 
+        #[cfg(debug_assertions)]
         ensures!(suffix_tree.is_consistent_with(text));
         
         suffix_tree
@@ -598,6 +575,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                             (*curr_node).is_suffix = true;
 
+                            #[cfg(debug_assertions)]
                             debug_assert!(link_back_to.is_none());
 
                             match (*curr_node).suffix_link {
@@ -612,6 +590,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                         } else {
                             // Case C
 
+                            #[cfg(debug_assertions)]
                             debug_assert!(link_back_to.is_none());
 
                             break 'phase;
@@ -665,6 +644,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                 }
             }
 
+            #[cfg(debug_assertions)]
             debug_assert!(link_back_to.is_none());
         }
 
