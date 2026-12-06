@@ -4,6 +4,7 @@ macro_rules! requires {
     };
 }
 
+#[cfg(debug_assertions)]
 macro_rules! ensures {
     ( $( $arg:tt )* ) => {
         debug_assert!( $( $arg )* );
@@ -32,6 +33,7 @@ macro_rules! ensures_consistent_with {
 }
 
 pub(crate) use requires;
+#[cfg(debug_assertions)]
 pub(crate) use ensures;
 pub(crate) use debug_assert_consistent_with;
 pub(crate) use requires_consistent_with;

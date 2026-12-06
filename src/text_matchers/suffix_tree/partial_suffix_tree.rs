@@ -3,7 +3,9 @@ use core::panic;
 use std::fmt::Debug;
 use std::{cmp::Ordering::{Equal, Greater, Less}, collections::HashMap, debug_assert, hash::Hash};
 
-use crate::macros::{ensures, ensures_consistent_with, requires, requires_consistent_with};
+#[cfg(debug_assertions)]
+use crate::macros::ensures;
+use crate::macros::{ensures_consistent_with, requires, requires_consistent_with};
 use crate::{text_matchers::suffix_tree::suffix_tree::{SuffixTree, STChild}};
 
 #[derive(Debug)]
