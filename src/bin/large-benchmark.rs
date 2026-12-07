@@ -22,79 +22,83 @@ fn main() -> io::Result<()> {
 
     macro_rules! time_pattern_matcher {
         ( $Matcher:ident ) => {
-            eprintln!("{}:", stringify!($Matcher));
+            {
+                eprintln!("{}:", stringify!($Matcher));
 
-            let mut init_times: Vec<u128> = Vec::new();
-            let mut iter_setup_times: Vec<u128> = Vec::new();
-            let mut iter_output_times: Vec<u128> = Vec::new();
-            for _ in 0..ITER_COUNT {
-                let start_time = Instant::now();
+                let mut init_times: Vec<u128> = Vec::new();
+                let mut iter_setup_times: Vec<u128> = Vec::new();
+                let mut iter_output_times: Vec<u128> = Vec::new();
+                for _ in 0..ITER_COUNT {
+                    let start_time = Instant::now();
 
-                let pattern_matcher = $Matcher::from_pattern(&pattern);
+                    let pattern_matcher = $Matcher::from_pattern(&pattern);
 
-                let post_init_time = Instant::now();
+                    let post_init_time = Instant::now();
 
-                match pattern_matcher {
-                    Some(matcher) => {
-                        let indices = matcher.find_indices_in(&text);
+                    match pattern_matcher {
+                        Some(matcher) => {
+                            let indices = matcher.find_indices_in(&text);
 
-                        let post_iter_setup_time = Instant::now();
+                            let post_iter_setup_time = Instant::now();
 
-                        let _ = indices.count();
+                            let _ = indices.count();
 
-                        let post_iter_output_time = Instant::now();
+                            let post_iter_output_time = Instant::now();
 
-                        iter_setup_times.push((post_iter_setup_time - post_init_time).as_nanos());
-                        iter_output_times.push((post_iter_output_time - post_iter_setup_time).as_nanos());
+                            iter_setup_times.push((post_iter_setup_time - post_init_time).as_nanos());
+                            iter_output_times.push((post_iter_output_time - post_iter_setup_time).as_nanos());
+                        }
+                        None => {}
                     }
-                    None => {}
+
+                    init_times.push((post_init_time - start_time).as_nanos());
                 }
 
-                init_times.push((post_init_time - start_time).as_nanos());
+                dbg!(init_times.iter().sum::<u128>());
+                dbg!(iter_setup_times.iter().sum::<u128>());
+                dbg!(iter_output_times.iter().sum::<u128>());
             }
-
-            dbg!(init_times.iter().sum::<u128>());
-            dbg!(iter_setup_times.iter().sum::<u128>());
-            dbg!(iter_output_times.iter().sum::<u128>());
         };
     }
 
     macro_rules! time_text_matcher {
         ( $Matcher:ident ) => {
-            eprintln!("{}:", stringify!($Matcher));
+            {
+                eprintln!("{}:", stringify!($Matcher));
 
-            let mut init_times: Vec<u128> = Vec::new();
-            let mut iter_setup_times: Vec<u128> = Vec::new();
-            let mut iter_output_times: Vec<u128> = Vec::new();
-            for _ in 0..ITER_COUNT {
-                let start_time = Instant::now();
+                let mut init_times: Vec<u128> = Vec::new();
+                let mut iter_setup_times: Vec<u128> = Vec::new();
+                let mut iter_output_times: Vec<u128> = Vec::new();
+                for _ in 0..ITER_COUNT {
+                    let start_time = Instant::now();
 
-                let pattern_matcher = $Matcher::from_text(&text);
+                    let pattern_matcher = $Matcher::from_text(&text);
 
-                let post_init_time = Instant::now();
+                    let post_init_time = Instant::now();
 
-                match pattern_matcher {
-                    Some(matcher) => {
-                        let indices = matcher.find_indices_of(&pattern);
+                    match pattern_matcher {
+                        Some(matcher) => {
+                            let indices = matcher.find_indices_of(&pattern);
 
-                        let post_iter_setup_time = Instant::now();
+                            let post_iter_setup_time = Instant::now();
 
-                        let _ = indices.count();
+                            let _ = indices.count();
 
-                        let post_iter_output_time = Instant::now();
+                            let post_iter_output_time = Instant::now();
 
-                        iter_setup_times.push((post_iter_setup_time - post_init_time).as_nanos());
-                        iter_output_times.push((post_iter_output_time - post_iter_setup_time).as_nanos());
+                            iter_setup_times.push((post_iter_setup_time - post_init_time).as_nanos());
+                            iter_output_times.push((post_iter_output_time - post_iter_setup_time).as_nanos());
+                        }
+                        None => {}
                     }
-                    None => {}
+
+                    init_times.push((post_init_time - start_time).as_nanos());
                 }
 
-                init_times.push((post_init_time - start_time).as_nanos());
+                dbg!(init_times.iter().sum::<u128>());
+                dbg!(iter_setup_times.iter().sum::<u128>());
+                dbg!(iter_output_times.iter().sum::<u128>());
             }
-
-            dbg!(init_times.iter().sum::<u128>());
-            dbg!(iter_setup_times.iter().sum::<u128>());
-            dbg!(iter_output_times.iter().sum::<u128>());
         };
     }
 

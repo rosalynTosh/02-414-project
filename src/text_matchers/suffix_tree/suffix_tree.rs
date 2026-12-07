@@ -1,6 +1,6 @@
 #[cfg(debug_assertions)]
-use std::{debug_assert, fmt::Debug};
-use std::{collections::HashMap, hash::Hash};
+use std::debug_assert;
+use std::{collections::HashMap, fmt::Debug, hash::Hash};
 
 use crate::{macros::requires, text_matchers::suffix_tree::partial_suffix_tree::PartialSuffixTree};
 

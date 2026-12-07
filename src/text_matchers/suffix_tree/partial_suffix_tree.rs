@@ -244,29 +244,6 @@ impl<T: Eq + Hash + Copy + Debug> PSTNode<T> {
     }
 }
 
-impl<T: Eq + Hash + Copy> PSTNode<T> {
-    // Converts a partial suffix tree node into a suffix tree node. The text_len argument should be the length of the
-    // full text, and the suffix_offset argument should be the node's offset into the text (i.e., the sum of the lengths
-    // of the suffix labels in the path from the root node to this node).
-    fn to_suffix_tree_node(&self, text_len: usize, suffix_offset: usize) -> Box<STNode<T>> {
-        let mut children = HashMap::new();
-
-        for (ch, child) in &self.children {
-            let cs1 = child.slice.1.unwrap_or(text_len);
-
-            children.insert(*ch, Box::new(STChild {
-                slice: (child.slice.0, cs1),
-                child_node: child.child_node.to_suffix_tree_node(text_len, suffix_offset + (cs1 - child.slice.0)),
-            }));
-        }
-
-        Box::new(STNode {
-            children,
-            suffix_index: self.is_suffix.then_some(text_len - suffix_offset),
-        })
-    }
-}
-
 #[cfg(debug_assertions)]
 impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     // Asserts that a partial suffix tree is valid for the text_prefix given. Only available when compiling with debug
@@ -331,7 +308,49 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     pub fn to_suffix_tree(&self, text: &[T]) -> SuffixTree<T> {
         requires_consistent_with!(self, text);
 
-        let root_node = self.inner.to_suffix_tree_node(text.len(), 0);
+        // Can't just use recursion, because sometimes it causes a stack overflow
+        let mut children_stack: Vec<HashMap<T, Box<STChild<T>>>> = vec![HashMap::new()];
+        let mut stack: Vec<(&PSTNode<T>, T, (usize, usize), usize, bool)> = Vec::new();
+
+        for (ch, child) in &self.inner.children {
+            let cs1 = child.slice.1.unwrap_or(text.len());
+
+            stack.push((&*child.child_node, *ch, (child.slice.0, cs1), cs1 - child.slice.0, false));
+        }
+
+        while let Some((node, ch, slice, suffix_offset, from_child)) = stack.pop() {
+            if from_child {
+                let children = children_stack.pop().unwrap();
+
+                children_stack.last_mut().unwrap().insert(ch, Box::new(STChild {
+                    slice: slice,
+                    child_node: Box::new(STNode {
+                        children,
+                        suffix_index: node.is_suffix.then_some(text.len() - suffix_offset),
+                    }),
+                }));
+            } else {
+                stack.push((node, ch, slice, suffix_offset, true));
+
+                let children = HashMap::new();
+
+                children_stack.push(children);
+
+                for (ch, child) in &node.children {
+                    let cs1 = child.slice.1.unwrap_or(text.len());
+
+                    stack.push((&*child.child_node, *ch, (child.slice.0, cs1), suffix_offset + (cs1 - child.slice.0), false));
+                }
+            }
+        }
+
+        let root_node = Box::new(STNode {
+            children: children_stack.pop().unwrap(),
+            suffix_index: self.inner.is_suffix.then_some(text.len()),
+        });
+
+        debug_assert!(children_stack.pop().is_none());
+
         let suffix_tree = SuffixTree { inner: root_node };
 
         #[cfg(debug_assertions)]
