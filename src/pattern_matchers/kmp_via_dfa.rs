@@ -1,3 +1,12 @@
+//! Contains the [`KmpDfaMatcher`] pattern matcher, which is an implementation of Knuth-Morris-Pratt via DFAs
+//! (Deterministic Finite Automata).
+//! 
+//! The implementation stores the DFA in the form of a `memo` array representing the distance to backtrack in the case
+//! of a mismatch.
+//! 
+//! This crate also contains one other implementation of KMP, which makes use of Z-arrays, within the
+//! [`kmp_via_spm`](crate::pattern_matchers::kmp_via_spm) module.
+
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
 /// Implements Knuth-Morris-Pratt as a [`PatternMatcher`] via DFAs.
@@ -9,8 +18,10 @@ pub struct KmpDfaMatcher<'p, T: Eq> {
     memo: Vec<usize>,
 }
 
-/// An iterator over match indices returned by a [`KmpDfaMatcher`]. The item type is [`usize`], representing the number
-/// of characters preceding the match (or equivalently, the index of the first character in the match).
+/// An iterator over match indices returned by a [`KmpDfaMatcher`].
+/// 
+/// The item type is [`usize`], representing the number of characters preceding the match (or equivalently, the index of
+/// the first character in the match).
 pub struct KmpDfaIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m KmpDfaMatcher<'p, T>,
     text: &'t [T],

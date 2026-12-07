@@ -1,3 +1,12 @@
+//! Contains the [`NaiveMatcher`] text matcher.
+//! 
+//! This module implements the naive exact matching algorithm according to the [`TextMatcher`] trait. It operates
+//! near-identically to the [`NaiveMatcher`](crate::pattern_matchers::naive::NaiveMatcher) type in the
+//! [`pattern_matchers::naive`](crate::pattern_matchers::naive) module.
+//! 
+//! Although the [`NaiveMatcher`] takes a text one time via the [`from_text`](NaiveMatcher::from_text) method, it does
+//! not do any preprocessing of it.
+
 use crate::{text_matcher::TextMatcher, text_matcher_unit_tests};
 
 /// Implements the naive exact matching algorithm as a [`TextMatcher`].
@@ -8,9 +17,10 @@ pub struct NaiveMatcher<'t, T: Eq> {
     text: &'t [T],
 }
 
-/// An iterator over match indices returned by a [`NaiveMatcher`]. The item type is [`usize`], representing the number
-/// of characters preceding the match (or equivalently, the index of the first character in the match, if the pattern is
-/// a non-empty string).
+/// An iterator over match indices returned by a [`NaiveMatcher`].
+/// 
+/// The item type is [`usize`], representing the number of characters preceding the match (or equivalently, the index of
+/// the first character in the match, if the pattern is a non-empty string).
 pub struct NaiveIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m NaiveMatcher<'t, T>,
     pattern: &'p [T],

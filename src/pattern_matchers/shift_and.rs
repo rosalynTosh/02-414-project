@@ -1,9 +1,21 @@
+//! Contains the [`ShiftAndMatcher`] pattern matcher using 64-bit bitstrings.
+//! 
+//! The shift-and algorithm takes advantage of the properties of bitwise operations to update numerous fields in a
+//! bitstring with a single constant-time operation, with the limitation that the patterns can only be so large (64
+//! characters, in this case).
+//! 
+//! Due to my choice to use a generic type `T` as the characters in the slices that [`PatternMatcher`]s operate on, the
+//! bitstrings corresponding to characters in the pattern need to be stored in a [`HashMap`], which negates a lot of the
+//! simplicity of the algorithm. It would likely perform much better with a small alphabet that could be used as indices
+//! into a fixed-size array or tuple.
+
 use std::{collections::HashMap, hash::Hash};
 
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
-/// Implements the Shift-And algorithm as a [`PatternMatcher`], using 64-bit strings. Will reject patterns over 64
-/// characters in length.
+/// Implements the Shift-And algorithm as a [`PatternMatcher`], using 64-bit strings.
+/// 
+/// Will reject patterns over 64 characters in length.
 pub struct ShiftAndMatcher<'p, T: Eq + Hash + Copy> {
     pattern: &'p [T],
 
@@ -12,8 +24,10 @@ pub struct ShiftAndMatcher<'p, T: Eq + Hash + Copy> {
     pattern_bitstrings: HashMap<T, u64>,
 }
 
-/// An iterator over match indices returned by a [`ShiftAndMatcher`]. The item type is [`usize`], representing the
-/// number of characters preceding the match (or equivalently, the index of the first character in the match).
+/// An iterator over match indices returned by a [`ShiftAndMatcher`].
+/// 
+/// The item type is [`usize`], representing the number of characters preceding the match (or equivalently, the index of
+/// the first character in the match).
 pub struct ShiftAndIndexIterator<'m, 'p, 't, T: Eq + Hash + Copy> {
     matcher: &'m ShiftAndMatcher<'p, T>,
     text: &'t [T],

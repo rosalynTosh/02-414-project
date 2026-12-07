@@ -1,3 +1,14 @@
+//! Z-arrays and the [`ZAlgorithmMatcher`] pattern matcher.
+//! 
+//! This module contains an implementation of Z-arrays, with the [`ZArray`] type, and the Z-algorithm, with the
+//! [`ZAlgorithmMatcher`] implementation of [`PatternMatcher`]. It preprocesses the pattern by constructing a
+//! [`ZArray`], resulting an `O(n)`-time implementation of exact matching for any given text of length `n`.
+//! 
+//! You may use [`ZArray`] in your own code using its [`construct`](ZArray::construct) and [`index`](ZArray::index)
+//! methods (and their unchecked counterparts), and the
+//! [`KmpSpmMatcher`](crate::pattern_matchers::kmp_via_spm::KmpSpmMatcher) pattern matcher in this crate is an example
+//! of some code that does so.
+
 use crate::{macros::requires, pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
 /// Represents the Z-array corresponding to a slice.
@@ -12,8 +23,10 @@ pub struct ZArray {
 }
 
 impl ZArray {
-    /// Constructs a Z-array from a slice. The slice must have a length greater than 0. Use [`ZArray::construct`] if
-    /// you can't guarantee this condition is met.
+    /// Constructs a Z-array from a slice.
+    /// 
+    /// The slice must have a length greater than 0. Use [`ZArray::construct`] if you can't guarantee this condition is
+    /// met.
     pub fn construct_unchecked<T: Eq>(slice: &[T]) -> Self {
         let size = slice.len();
 
@@ -80,8 +93,10 @@ impl ZArray {
         Self { z_array }
     }
 
-    /// Constructs a Z-array from a slice. Returns `None` if (and only if) the slice has length 0. You may use
-    /// [`ZArray::construct_unchecked`] if you can guarantee the slice has a length greater than 0.
+    /// Constructs a Z-array from a slice.
+    /// 
+    /// Returns `None` if (and only if) the slice has length 0. You may use [`ZArray::construct_unchecked`] if you can
+    /// guarantee the slice has a length greater than 0.
     pub fn construct<T: Eq>(slice: &[T]) -> Option<Self> {
         let size = slice.len();
 
@@ -92,11 +107,12 @@ impl ZArray {
         Some(Self::construct_unchecked(slice))
     }
 
-    /// Looks up the index `i` in the Z-array, returning the largest integer `z` such that
-    /// `slice[0..z] == slice[i..i + z]` holds for the `slice` the Z-array was constructed from. Return the length of
-    /// slice if `i` is 0, returns 0 if `i` is the length of the slice, and returns `None` if `i` is greater than
-    /// the length of `slice`. You may use [`ZArray::index_unchecked`] if you can guarantee `i` is greater than 0 and
-    /// less than the length of the slice.
+    /// Looks up the index `i` in the Z-array.
+    /// 
+    /// Returns the largest integer `z` such that `slice[0..z] == slice[i..i + z]` holds for the `slice` the Z-array was
+    /// constructed from. Return the length of slice if `i` is 0, returns 0 if `i` is the length of the slice, and
+    /// returns `None` if `i` is greater than the length of `slice`. You may use [`ZArray::index_unchecked`] if you can
+    /// guarantee `i` is greater than 0 and less than the length of the slice.
     pub fn index(&self, i: usize) -> Option<usize> {
         if i == 0 {
             Some(self.z_array.len() + 1)
@@ -109,10 +125,11 @@ impl ZArray {
         }
     }
 
-    /// Looks up the index `i` in the Z-array, returning the largest integer `z` such that
-    /// `slice[0..z] == slice[i..i + z]` holds for the `slice` the Z-array was constructed from. The index `i` must be
-    /// greater than 0 and less than the length of the slice. Use [`ZArray::index`] if you can't guarantee this
-    /// condition is met.
+    /// Looks up the index `i` in the Z-array.
+    /// 
+    /// Returns the largest integer `z` such that `slice[0..z] == slice[i..i + z]` holds for the `slice` the Z-array was
+    /// constructed from. The index `i` must be greater than 0 and less than the length of the slice. Use
+    /// [`ZArray::index`] if you can't guarantee this condition is met.
     pub fn index_unchecked(&self, i: usize) -> usize {
         requires!(0 < i && i < self.z_array.len() + 1);
 
@@ -126,8 +143,10 @@ pub struct ZAlgorithmMatcher<'p, T: Eq> {
     z_array: ZArray,
 }
 
-/// An iterator over match indices returned by a [`ZAlgorithmMatcher`]. The item type is [`usize`], representing the
-/// number of characters preceding the match (or equivalently, the index of the first character in the match).
+/// An iterator over match indices returned by a [`ZAlgorithmMatcher`].
+/// 
+/// The item type is [`usize`], representing the number of characters preceding the match (or equivalently, the index of
+/// the first character in the match).
 pub struct ZAlgorithmIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m ZAlgorithmMatcher<'p, T>,
     text: &'t [T],

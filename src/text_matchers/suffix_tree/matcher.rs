@@ -15,9 +15,10 @@ pub struct SuffixTreeMatcher<'t, T: Eq + Hash + Copy + Debug> {
     suffix_tree: SuffixTree<T>,
 }
 
-/// An iterator over match indices returned by a [`SuffixTreeMatcher`]. The item type is [`usize`], representing the
-/// number of characters preceding the match (or equivalently, the index of the first character in the match, if the
-/// pattern is a non-empty string).
+/// An iterator over match indices returned by a [`SuffixTreeMatcher`].
+/// 
+/// The item type is [`usize`], representing the number of characters preceding the match (or equivalently, the index of
+/// the first character in the match, if the pattern is a non-empty string).
 pub struct SuffixTreeIndexIterator<'m, T: Eq + Hash + Copy + Debug> {
     // Stack of nodes in the suffix tree. All suffix indices in these nodes and their descendants correspond to matches,
     // but have not yet been returned by the iterator.

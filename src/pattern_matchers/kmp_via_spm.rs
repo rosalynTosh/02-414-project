@@ -1,3 +1,14 @@
+//! Contains the [`KmpSpmMatcher`] pattern matcher, which is an implementation of Knuth-Morris-Pratt via Z-arrays.
+//! 
+//! The implementation uses an `spm` (suffix-prefix mismatch) array to represents the distance to backtrack in the case
+//! of a mismatch. This implementation is subtly different from the DFA-based one in the
+//! [`kmp_via_dfa`](crate::pattern_matchers::kmp_via_dfa) module: it will never need to backtrack multiple times while
+//! looking at a single character in the text, which improves its constant-factor in many cases (though the worst-case
+//! asymptotic time complexity of both implementations is still `O(n)`).
+//! 
+//! This module makes use of the [`z_algorithm`] module's [`ZArray`](z_algorithm::ZArray) type to do some of the work
+//! required to construct the `spm` array.
+
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests, pattern_matchers::z_algorithm};
 
 /// Implements Knuth-Morris-Pratt as a [`PatternMatcher`] via suffix-prefix mismatch arrays, which are constructed using
@@ -11,8 +22,10 @@ pub struct KmpSpmMatcher<'p, T: Eq> {
     spm: Vec<usize>,
 }
 
-/// An iterator over match indices returned by a [`KmpSpmMatcher`]. The item type is [`usize`], representing the
-/// number of characters preceding the match (or equivalently, the index of the first character in the match).
+/// An iterator over match indices returned by a [`KmpSpmMatcher`].
+/// 
+/// The item type is [`usize`], representing the number of characters preceding the match (or equivalently, the index of
+/// the first character in the match).
 pub struct KmpSpmIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m KmpSpmMatcher<'p, T>,
     text: &'t [T],

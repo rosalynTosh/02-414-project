@@ -116,6 +116,9 @@ impl<T: Eq + Hash + Copy + Debug> SuffixTree<T> {
 
 impl<T: Eq + Hash + Copy + Debug> SuffixTree<T> {
     /// Constructs a suffix tree from a text.
+    /// 
+    /// The slice must have a length greater than 0. Use [`SuffixTree::construct`] if you can't guarantee this condition
+    /// is met.
     pub fn construct_unchecked(text: &[T]) -> SuffixTree<T> {
         let size = text.len();
 
@@ -133,6 +136,9 @@ impl<T: Eq + Hash + Copy + Debug> SuffixTree<T> {
     }
 
     /// Constructs a suffix tree from a text.
+    /// 
+    /// Returns `None` if (and only if) the slice has length 0. You may use [`SuffixTree::construct_unchecked`] if you
+    /// can guarantee the slice has a length greater than 0.
     pub fn construct(text: &[T]) -> Option<SuffixTree<T>> {
         let size = text.len();
 
