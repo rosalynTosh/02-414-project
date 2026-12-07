@@ -120,9 +120,9 @@ fn main() -> io::Result<()> {
                 {
                     let pattern_matcher = $Matcher::from_pattern(&pattern);
 
-                    let start_time = Instant::now();
-
                     if let Some(matcher) = pattern_matcher {
+                        let start_time = Instant::now();
+
                         let _ = matcher.find_indices_in(&text).count();
                         let _ = matcher.find_indices_in(&text).count();
                         let _ = matcher.find_indices_in(&text).count();
@@ -130,12 +130,12 @@ fn main() -> io::Result<()> {
                         let _ = matcher.find_indices_in(&text).count();
                         let _ = matcher.find_indices_in(&text).count();
                         let _ = matcher.find_indices_in(&text).count();
-                        let _ = matcher.find_indices_in(&text).count();
+                        let count = matcher.find_indices_in(&text).count();
+
+                        let finish_time = Instant::now();
+
+                        file.write_all(format!("{} {} {} {} 8 {}\n", stringify!($Matcher), text.len(), pattern.len(), count, (finish_time - start_time).as_nanos()).as_bytes())?;
                     }
-
-                    let finish_time = Instant::now();
-
-                    file.write_all(format!("{} {} {} 8 {}\n", stringify!($Matcher), text.len(), pattern.len(), (finish_time - start_time).as_nanos()).as_bytes())?;
                 }
             };
         }

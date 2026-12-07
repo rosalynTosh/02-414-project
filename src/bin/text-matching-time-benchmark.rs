@@ -117,9 +117,9 @@ fn main() -> io::Result<()> {
                 {
                     println!("({}/{})\t{} on text size {}, pattern size {}", i, trials.len(), $name, text.len(), pattern.len());
 
-                    let start_time = Instant::now();
-
                     if let Some(matcher) = $text_matcher {
+                        let start_time = Instant::now();
+
                         let _ = matcher.find_indices_of(&pattern).count();
                         let _ = matcher.find_indices_of(&pattern).count();
                         let _ = matcher.find_indices_of(&pattern).count();
@@ -127,12 +127,12 @@ fn main() -> io::Result<()> {
                         let _ = matcher.find_indices_of(&pattern).count();
                         let _ = matcher.find_indices_of(&pattern).count();
                         let _ = matcher.find_indices_of(&pattern).count();
-                        let _ = matcher.find_indices_of(&pattern).count();
+                        let count = matcher.find_indices_of(&pattern).count();
+
+                        let finish_time = Instant::now();
+
+                        file.write_all(format!("{} {} {} {} 8 {}\n", $name, text.len(), pattern.len(), count, (finish_time - start_time).as_nanos()).as_bytes())?;
                     }
-
-                    let finish_time = Instant::now();
-
-                    file.write_all(format!("{} {} {} 8 {}\n", $name, text.len(), pattern.len(), (finish_time - start_time).as_nanos()).as_bytes())?;
                 }
             };
         }

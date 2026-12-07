@@ -102,11 +102,13 @@ fn main() -> io::Result<()> {
                     let _ = $Matcher::from_text(&string);
                     let _ = $Matcher::from_text(&string);
                     let _ = $Matcher::from_text(&string);
-                    let _ = $Matcher::from_text(&string);
+                    let matcher = $Matcher::from_text(&string);
 
                     let finish_time = Instant::now();
 
-                    file.write_all(format!("{} {} 8 {}\n", stringify!($Matcher), string.len(), (finish_time - start_time).as_nanos()).as_bytes())?;
+                    if matcher.is_some() {
+                        file.write_all(format!("{} {} 8 {}\n", stringify!($Matcher), string.len(), (finish_time - start_time).as_nanos()).as_bytes())?;
+                    }
                 }
             };
         }
