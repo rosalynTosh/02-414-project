@@ -5,7 +5,7 @@
 //! It implements the following algorithms as pattern matchers:
 //! - Naive matching ([`NaiveMatcher`](pattern_matchers::naive::NaiveMatcher))
 //! - The Z-Algorithm ([`ZAlgorithmMatcher`](pattern_matchers::z_algorithm::ZAlgorithmMatcher))
-//! - Knuth-Morris-Pratt, using two different approaches ([`KmpMemoMatcher`](pattern_matchers::kmp_memo::KmpMemoMatcher), [`KmpSpmMatcher`](pattern_matchers::kmp_spm::KmpSpmMatcher))
+//! - Knuth-Morris-Pratt, via two different approaches ([`KmpDfaMatcher`](pattern_matchers::kmp_via_dfa::KmpDfaMatcher), [`KmpSpmMatcher`](pattern_matchers::kmp_via_spm::KmpSpmMatcher))
 //! - Shift-And ([`ShiftAndMatcher`](pattern_matchers::shift_and::ShiftAndMatcher))
 //! 
 //! It implements the following algorithms as text matchers:
@@ -15,8 +15,8 @@
 //! You may implement the [`PatternMatcher<T>`] or [`TextMatcher<T>`] traits yourself, and you may use the [`pattern_matcher_unit_tests`] and [`text_matcher_unit_tests`] macros to insert the same unit tests used by the library's built-in implementations.
 //! 
 //! Additionally, some useful utilities from the [`z_algorithm`](pattern_matchers::z_algorithm) and [`suffix_tree`](text_matchers::suffix_tree) modules are public:
-//! - The [`construct_z_array`](pattern_matchers::z_algorithm::construct_z_array) function
-//! - The [`construct_suffix_tree`](text_matchers::suffix_tree::construct_suffix_tree) function and [`SuffixTree`](text_matchers::suffix_tree::SuffixTree) type
+//! - The [`ZArray`](pattern_matchers::z_algorithm::ZArray) type
+//! - The [`SuffixTree`](text_matchers::suffix_tree::SuffixTree) type
 //! - The [`SuffixTreeViewer`](text_matchers::suffix_tree::SuffixTreeViewer) type, which provides an interface for traversing suffix trees
 
 mod pattern_matcher;

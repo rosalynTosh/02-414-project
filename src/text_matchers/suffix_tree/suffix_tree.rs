@@ -2,7 +2,7 @@
 use std::{debug_assert, fmt::Debug};
 use std::{collections::HashMap, hash::Hash};
 
-use crate::text_matchers::suffix_tree::partial_suffix_tree::PartialSuffixTree;
+use crate::{macros::requires, text_matchers::suffix_tree::partial_suffix_tree::PartialSuffixTree};
 
 // A child of an inner node in a suffix tree.
 #[derive(Debug)]
@@ -116,7 +116,11 @@ impl<T: Eq + Hash + Copy + Debug> SuffixTree<T> {
 
 impl<T: Eq + Hash + Copy + Debug> SuffixTree<T> {
     /// Constructs a suffix tree from a text.
-    pub fn construct(text: &[T]) -> SuffixTree<T> {
+    pub fn construct_unchecked(text: &[T]) -> SuffixTree<T> {
+        let size = text.len();
+
+        requires!(size > 0);
+
         let mut partial_suffix_tree = PartialSuffixTree::init(text[0]);
 
         for i in 1..text.len() {
@@ -126,5 +130,16 @@ impl<T: Eq + Hash + Copy + Debug> SuffixTree<T> {
         partial_suffix_tree.finalize(text);
 
         partial_suffix_tree.to_suffix_tree(text)
+    }
+
+    /// Constructs a suffix tree from a text.
+    pub fn construct(text: &[T]) -> Option<SuffixTree<T>> {
+        let size = text.len();
+
+        if size == 0 {
+            return None;
+        }
+
+        Some(Self::construct_unchecked(text))
     }
 }

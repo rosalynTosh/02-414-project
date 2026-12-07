@@ -1,6 +1,7 @@
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests, pattern_matchers::z_algorithm};
 
-/// Implements Knuth-Morris-Pratt via Z-arrays as a [`PatternMatcher`].
+/// Implements Knuth-Morris-Pratt as a [`PatternMatcher`] via suffix-prefix mismatch arrays, which are constructed using
+/// Z-arrays.
 pub struct KmpSpmMatcher<'p, T: Eq> {
     pattern: &'p [T],
     spm: Vec<usize>,

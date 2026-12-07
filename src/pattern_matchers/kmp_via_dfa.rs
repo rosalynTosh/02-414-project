@@ -1,21 +1,21 @@
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
-/// Implements Knuth-Morris-Pratt via DFAs as a [`PatternMatcher`].
-pub struct KmpMemoMatcher<'p, T: Eq> {
+/// Implements Knuth-Morris-Pratt as a [`PatternMatcher`] via DFAs.
+pub struct KmpDfaMatcher<'p, T: Eq> {
     pattern: &'p [T],
     memo: Vec<usize>,
 }
 
 /// An iterator over match indices returned by a [`KmpMemoMatcher`]. The item type is [`usize`], representing the number
 /// of characters preceding the match (or equivalently, the index of the first character in the match).
-pub struct KmpMemoIndexIterator<'m, 'p, 't, T: Eq> {
-    matcher: &'m KmpMemoMatcher<'p, T>,
+pub struct KmpDfaIndexIterator<'m, 'p, 't, T: Eq> {
+    matcher: &'m KmpDfaMatcher<'p, T>,
     text: &'t [T],
     i: usize,
     j: usize,
 }
 
-impl<'m, 'p, 't, T: Eq> Iterator for KmpMemoIndexIterator<'m, 'p, 't, T> {
+impl<'m, 'p, 't, T: Eq> Iterator for KmpDfaIndexIterator<'m, 'p, 't, T> {
     type Item = usize;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -41,15 +41,15 @@ impl<'m, 'p, 't, T: Eq> Iterator for KmpMemoIndexIterator<'m, 'p, 't, T> {
     }
 }
 
-impl<'p, T: Eq + 'p> PatternMatcher<'p, T> for KmpMemoMatcher<'p, T> {
-    type IndexIterator<'i, 't> = KmpMemoIndexIterator<'i, 'p, 't, T> where Self: 'i, T: 't;
+impl<'p, T: Eq + 'p> PatternMatcher<'p, T> for KmpDfaMatcher<'p, T> {
+    type IndexIterator<'i, 't> = KmpDfaIndexIterator<'i, 'p, 't, T> where Self: 'i, T: 't;
 
-    fn from_pattern(pattern: &'p [T]) -> Option<KmpMemoMatcher<'p, T>> {
+    fn from_pattern(pattern: &'p [T]) -> Option<KmpDfaMatcher<'p, T>> {
         if pattern.len() == 0 {
             return None;
         }
 
-        Some(KmpMemoMatcher {
+        Some(KmpDfaMatcher {
             pattern,
             memo: {
                 let mut memo: Vec<usize> = Vec::with_capacity(pattern.len() + 1);
@@ -76,7 +76,7 @@ impl<'p, T: Eq + 'p> PatternMatcher<'p, T> for KmpMemoMatcher<'p, T> {
     }
 
     fn find_indices_in<'i, 't>(&'i self, text: &'t [T]) -> Self::IndexIterator<'i, 't> {
-        KmpMemoIndexIterator {
+        KmpDfaIndexIterator {
             matcher: self,
             text,
             i: 0,
@@ -85,4 +85,4 @@ impl<'p, T: Eq + 'p> PatternMatcher<'p, T> for KmpMemoMatcher<'p, T> {
     }
 }
 
-pattern_matcher_unit_tests!(KmpMemoMatcher);
+pattern_matcher_unit_tests!(KmpDfaMatcher);

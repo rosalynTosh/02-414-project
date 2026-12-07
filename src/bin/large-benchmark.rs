@@ -1,6 +1,6 @@
 use std::{ffi::{OsStr, OsString}, fs, io, time::Instant};
 
-use project_02_414::{PatternMatcher, TextMatcher, pattern_matchers::{kmp_memo::KmpMemoMatcher, kmp_spm::KmpSpmMatcher, naive::NaiveMatcher as NaivePatternMatcher, shift_and::ShiftAndMatcher, z_algorithm::ZAlgorithmMatcher}, text_matchers::{naive::NaiveMatcher as NaiveTextMatcher, suffix_tree::SuffixTreeMatcher}};
+use project_02_414::{PatternMatcher, TextMatcher, pattern_matchers::{kmp_via_dfa::KmpDfaMatcher, kmp_via_spm::KmpSpmMatcher, naive::NaiveMatcher as NaivePatternMatcher, shift_and::ShiftAndMatcher, z_algorithm::ZAlgorithmMatcher}, text_matchers::{naive::NaiveMatcher as NaiveTextMatcher, suffix_tree::SuffixTreeMatcher}};
 
 fn eprint_usage(arg_0: &OsStr) {
     eprintln!("Usage: {} PATTERN_FILE TEXT_FILE", arg_0.to_owned().into_string().unwrap_or_else(|os_string| format!("{:?}", os_string)));
@@ -100,7 +100,7 @@ fn main() -> io::Result<()> {
 
     time_pattern_matcher!(NaivePatternMatcher);
     time_pattern_matcher!(ZAlgorithmMatcher);
-    time_pattern_matcher!(KmpMemoMatcher);
+    time_pattern_matcher!(KmpDfaMatcher);
     time_pattern_matcher!(KmpSpmMatcher);
     time_pattern_matcher!(ShiftAndMatcher);
 
