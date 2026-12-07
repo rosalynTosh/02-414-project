@@ -1,6 +1,6 @@
 use std::{eprintln, ffi::{OsStr, OsString}, fmt::Debug, fs, hash::Hash, io, panic};
 
-use project_02_414::text_matchers::suffix_tree::{SuffixTree, SuffixTreeViewer, construct_suffix_tree};
+use project_02_414::text_matchers::suffix_tree::{SuffixTree, SuffixTreeViewer};
 
 enum Mode {
     Bytes,
@@ -18,7 +18,7 @@ fn run_suffix_tree_tools<'u, 's: 'u, T: Eq + Hash + Ord + Copy + Debug, U: Debug
     let stdin = io::stdin();
 
     loop {
-        println!("Depth: {}", viewer.depth());
+        println!("Depth: {}", viewer.current_depth());
         println!("Children:");
         for (c, slice) in viewer.children() {
             println!("  {:?} => {:?}", c, pretty_print_slice(&string[slice.0..slice.1]));
@@ -88,7 +88,7 @@ fn main() -> io::Result<()> {
 
     match mode {
         Mode::Bytes => {
-            let suffix_tree = construct_suffix_tree(&file_conts);
+            let suffix_tree = SuffixTree::construct(&file_conts);
 
             run_suffix_tree_tools(&file_conts, suffix_tree, |bytes| bytes, |str| u8::from_str_radix(str, 10).ok())?;
         }
@@ -96,7 +96,7 @@ fn main() -> io::Result<()> {
             let chars: Vec<char> = String::from_utf8(file_conts).unwrap_or_else(|err| {
                 panic!("Couldn't convert file to UTF-8: {}", err);
             }).chars().collect();
-            let suffix_tree = construct_suffix_tree(&chars);
+            let suffix_tree = SuffixTree::construct(&chars);
 
             run_suffix_tree_tools(&chars, suffix_tree, |chars| String::from_iter(chars.iter()), |str| {
                 let mut chars = str.chars();
@@ -111,7 +111,7 @@ fn main() -> io::Result<()> {
                 panic!("Couldn't convert file to UTF-8: {}", err);
             });
             let words: Vec<&str> = string.trim().split_whitespace().collect();
-            let suffix_tree = construct_suffix_tree(&words);
+            let suffix_tree = SuffixTree::construct(&words);
 
             run_suffix_tree_tools(&words, suffix_tree, |words| words.join(" "), |_| None)?;
         }

@@ -5,6 +5,9 @@ pub struct NaiveMatcher<'t, T: Eq> {
     text: &'t [T],
 }
 
+/// An iterator over match indices returned by a [`NaiveMatcher`]. The item type is [`usize`], representing the number
+/// of characters preceding the match (or equivalently, the index of the first character in the match, if the pattern is
+/// a non-empty string).
 pub struct NaiveIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m NaiveMatcher<'t, T>,
     pattern: &'p [T],

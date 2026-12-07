@@ -8,6 +8,8 @@ pub struct ShiftAndMatcher<'p, T: Eq + Hash + Copy> {
     pattern_bitstrings: HashMap<T, u64>,
 }
 
+/// An iterator over match indices returned by a [`ShiftAndMatcher`]. The item type is [`usize`], representing the
+/// number of characters preceding the match (or equivalently, the index of the first character in the match).
 pub struct ShiftAndIndexIterator<'m, 'p, 't, T: Eq + Hash + Copy> {
     matcher: &'m ShiftAndMatcher<'p, T>,
     text: &'t [T],

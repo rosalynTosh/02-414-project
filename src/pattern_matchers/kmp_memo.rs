@@ -6,6 +6,8 @@ pub struct KmpMemoMatcher<'p, T: Eq> {
     memo: Vec<usize>,
 }
 
+/// An iterator over match indices returned by a [`KmpMemoMatcher`]. The item type is [`usize`], representing the number
+/// of characters preceding the match (or equivalently, the index of the first character in the match).
 pub struct KmpMemoIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m KmpMemoMatcher<'p, T>,
     text: &'t [T],

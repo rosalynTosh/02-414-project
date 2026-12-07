@@ -3,38 +3,61 @@ use core::panic;
 use std::fmt::Debug;
 use std::{cmp::Ordering::{Equal, Greater, Less}, collections::HashMap, debug_assert, hash::Hash};
 
-#[cfg(debug_assertions)]
-use crate::macros::ensures;
 use crate::macros::{ensures_consistent_with, requires, requires_consistent_with};
+use crate::text_matchers::suffix_tree::suffix_tree::STNode;
 use crate::{text_matchers::suffix_tree::suffix_tree::{SuffixTree, STChild}};
 
+// A child of an inner node in a partial suffix tree.
 #[derive(Debug)]
 pub(super) struct PSTChild<T: Eq + Hash + Copy> {
+    // The start (inclusive) and end (exclusive) indices of the slice of the text which labels the edge connecting this
+    // child to its parent. The end index can be None, which represents a leaf node's "pointer" to the current length of
+    // the prefix of the text that the partial suffix tree represents.
     pub(super) slice: (usize, Option<usize>),
-    pub(super) subtree: Box<PSTInner<T>>,
+
+    // The chuld node.
+    pub(super) child_node: Box<PSTNode<T>>,
 }
 
+// A node in a partial suffix tree.
 #[derive(Debug)]
-pub(super) struct PSTInner<T: Eq + Hash + Copy> {
+pub(super) struct PSTNode<T: Eq + Hash + Copy> {
+    // The children of this node. The key for a child is the first character in the label of the edge leading to it,
+    // which is always unique.
     pub(super) children: HashMap<T, Box<PSTChild<T>>>,
+
+    // Represents whether this node is currently known to correspond to a suffix of the text.
     pub(super) is_suffix: bool,
-    pub(super) suffix_link: Option<*mut PSTInner<T>>,
+
+    // Raw pointer representing the node's suffix link, if any. An Option-wrapped pointer is optimized to a nullable
+    // pointer, so this is the same size as any other pointer.
+    pub(super) suffix_link: Option<*mut PSTNode<T>>,
 }
 
+// A partial suffix tree, represents an intermediate step in Ukkonen's algorithm.
 #[derive(Debug)]
 pub(super) struct PartialSuffixTree<T: Eq + Hash + Copy> {
-    pub(super) inner: Box<PSTInner<T>>,
-    pub(super) last_phase_node: *mut PSTInner<T>,
+    // The root node of the partial suffix tree.
+    pub(super) inner: Box<PSTNode<T>>,
+
+    // Raw pointer to the node that the previous phase of Ukkonen's algorithm finished on.
+    pub(super) last_phase_node: *mut PSTNode<T>,
+
+    // If this is Some(...), then it contains a raw pointer to a PSTChild that is in last_phase_node.children, and an
+    // offset into its label (ranging from 1 (inclusive) to the label's length minus 1 (inclusive)).
     pub(super) last_phase_child_offset: Option<(*mut PSTChild<T>, usize)>,
 }
 
 #[cfg(debug_assertions)]
-impl<T: Eq + Hash + Copy + Debug> PSTInner<T> {
+impl<T: Eq + Hash + Copy + Debug> PSTNode<T> {
+    // Asserts that a partial suffix tree node is a valid root node for the text_prefix given. Only available when
+    // compiling with debug assertions. This is a rather slow function (it's superlinear-time in the number of child
+    // nodes), so it should never be used unless debugging the partial suffix tree implementation.
     pub fn assert_consistent_with(&self, text_prefix: &[T]) {
         use std::{collections::HashSet};
 
         let mut missing_indices: HashSet<usize> = (0..=text_prefix.len()).collect();
-        let mut stack: Vec<(Vec<(usize, usize)>, &PSTInner<T>)> = vec![(Vec::new(), self)];
+        let mut stack: Vec<(Vec<(usize, usize)>, &PSTNode<T>)> = vec![(Vec::new(), self)];
 
         while let Some((p_slices, node)) = stack.pop() {
             let is_root = std::ptr::eq(self, node);
@@ -55,7 +78,7 @@ impl<T: Eq + Hash + Copy + Debug> PSTInner<T> {
                     panic!("Child {:?} of node {:?}: child key inconsistent with text_prefix[child.slice.0 = {:?}] = {:?}", c, node as *const _, child.slice.0, text_prefix[child.slice.0]);
                 }
 
-                if child.subtree.children.len() == 1 && !child.subtree.is_suffix {
+                if child.child_node.children.len() == 1 && !child.child_node.is_suffix {
                     panic!("Child {:?} of node {:?}: unoptimized, has precisely 1 child node (and is not itself a suffix)", c, node as *const _);
                 }
 
@@ -63,7 +86,7 @@ impl<T: Eq + Hash + Copy + Debug> PSTInner<T> {
                     let mut sub_p_slices = p_slices.clone();
                     sub_p_slices.push((child.slice.0, cs1));
                     sub_p_slices
-                }, &child.subtree));
+                }, &child.child_node));
             }
 
             if node.is_suffix {
@@ -97,6 +120,7 @@ impl<T: Eq + Hash + Copy + Debug> PSTInner<T> {
                 panic!("Node {:?}: non-internal node not marked as a suffix", node as *const _);
             }
 
+            // todo: prevent this work being done multiple times
             match node.suffix_link {
                 Some(_) if !is_internal => {
                     panic!("Node {:?}: non-internal node with suffix link (points to {:?})", node as *const _, node.suffix_link);
@@ -106,7 +130,7 @@ impl<T: Eq + Hash + Copy + Debug> PSTInner<T> {
                 }
                 Some(suffix_link) if is_internal && !is_root => {
                     unsafe {
-                        let mut seen: HashSet<*const PSTInner<T>> = HashSet::new();
+                        let mut seen: HashSet<*const PSTNode<T>> = HashSet::new();
                         let mut curr_node = suffix_link;
                         while !std::ptr::eq(curr_node, self) {
                             seen.insert(curr_node as *const _);
@@ -157,12 +181,11 @@ impl<T: Eq + Hash + Copy + Debug> PSTInner<T> {
                         loop {
                             use std::cmp::Ordering::{Equal, Greater, Less};
 
-
                             match Ord::cmp(&(child_slice_size - child_slice_offset), &(p_slice_size - p_slice_offset)) {
                                 Less => {
                                     p_slice_offset += child_slice_size - child_slice_offset;
 
-                                    linked_pst = &child.subtree;
+                                    linked_pst = &child.child_node;
                                     child = match linked_pst.children.get(&text_prefix[p_slice.0 + p_slice_offset]) {
                                         Some(child) => child,
                                         None => {
@@ -174,7 +197,7 @@ impl<T: Eq + Hash + Copy + Debug> PSTInner<T> {
                                     child_slice_offset = 0;
                                 }
                                 Equal => {
-                                    linked_pst = &child.subtree;
+                                    linked_pst = &child.child_node;
 
                                     i += 1;
                                     if i >= p_slices.len() {
@@ -218,57 +241,72 @@ impl<T: Eq + Hash + Copy + Debug> PSTInner<T> {
                 _ => {}
             }
         }
-
-        if !missing_indices.is_empty() {
-            // return false;
-        }
     }
 }
 
-impl<T: Eq + Hash + Copy> PSTInner<T> {
-    fn to_suffix_tree_unchecked(&self, text_len: usize, suffix_offset: usize) -> SuffixTree<T> {
+impl<T: Eq + Hash + Copy> PSTNode<T> {
+    // Converts a partial suffix tree node into a suffix tree node. The text_len argument should be the length of the
+    // full text, and the suffix_offset argument should be the node's offset into the text (i.e., the sum of the lengths
+    // of the suffix labels in the path from the root node to this node).
+    fn to_suffix_tree_node(&self, text_len: usize, suffix_offset: usize) -> Box<STNode<T>> {
         let mut children = HashMap::new();
 
         for (ch, child) in &self.children {
             let cs1 = child.slice.1.unwrap_or(text_len);
 
-            children.insert(*ch, STChild {
+            children.insert(*ch, Box::new(STChild {
                 slice: (child.slice.0, cs1),
-                subtree: child.subtree.to_suffix_tree_unchecked(text_len, suffix_offset + (cs1 - child.slice.0)),
-            });
+                child_node: child.child_node.to_suffix_tree_node(text_len, suffix_offset + (cs1 - child.slice.0)),
+            }));
         }
 
-        SuffixTree {
+        Box::new(STNode {
             children,
             suffix_index: self.is_suffix.then_some(text_len - suffix_offset),
-        }
+        })
     }
 }
 
 #[cfg(debug_assertions)]
 impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
+    // Asserts that a partial suffix tree is valid for the text_prefix given. Only available when compiling with debug
+    // assertions. This is a rather slow function (it's superlinear-time in the number of child nodes), so it should
+    // never be used unless debugging the partial suffix tree implementation.
     pub fn assert_consistent_with(&self, text_prefix: &[T]) {
         self.inner.assert_consistent_with(text_prefix);
+
+        // todo: make sure last_phase_node is in self
+        // todo: make sure last_phase_child_offset is valid
     }
 }
 
-struct WalkDown<T: Eq + Hash + Copy + Debug> {
-    node: *mut PSTInner<T>,
+// Represents a position in a partial suffix tree, obtained by walking down a specified number of characters from a node
+// in case E of Ukkonen's algorithm. This uses only raw pointers, so it's unsafe and used only in limited places.
+struct PSTPositionPointer<T: Eq + Hash + Copy + Debug> {
+    // This node is either the position being pointed to (cases B or C of Ukkonen's algorithm), or the parent node of
+    // the edge label the position is part of the way down in (cases D or E of Ukkonen's algorithm).
+    node: *mut PSTNode<T>,
+
+    // If this is Some(...), then it contains a raw pointer to a PSTChild that is in node.children, and an offset into
+    // its label (ranging from 1 (inclusive) to the label's length minus 1 (inclusive)).
     child_offset: Option<(*mut PSTChild<T>, usize)>,
 }
 
 impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
+    // Initializes a partial suffix tree containing a single character, first_char. PartialSuffixTree has no way to
+    // initialize a partial suffix tree corresponding to the empty string, since it's a special case that can easily
+    // be avoided by just rejecting empty texts in SuffixTreeMatcher.
     pub fn init(first_char: T) -> Self {
         let mut root_node_children = HashMap::new();
         root_node_children.insert(first_char, Box::new(PSTChild {
             slice: (0, None),
-            subtree: Box::new(PSTInner {
+            child_node: Box::new(PSTNode {
                 children: HashMap::new(),
                 is_suffix: true,
                 suffix_link: None,
             }),
         }));
-        let mut root_node = Box::new(PSTInner {
+        let mut root_node = Box::new(PSTNode {
             children: root_node_children,
             is_suffix: true,
             suffix_link: None,
@@ -286,18 +324,27 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         partial_suffix_tree
     }
 
+    // Converts a partial suffix tree to a SuffixTree. This should only be called after the PST has had the full text
+    // "pushed" to it (one call to PartialSuffixTree::push corresponds to one phase of Ukkonen's algorithm) and after
+    // it has been finalized (the call to PartialSuffixTree::finalize corresponds to one phase of Ukkonen's algorithm)
+    // which pushes an imaginary end-of-text character.
     pub fn to_suffix_tree(&self, text: &[T]) -> SuffixTree<T> {
         requires_consistent_with!(self, text);
 
-        let suffix_tree = self.inner.to_suffix_tree_unchecked(text.len(), 0);
+        let root_node = self.inner.to_suffix_tree_node(text.len(), 0);
+        let suffix_tree = SuffixTree { inner: root_node };
 
         #[cfg(debug_assertions)]
-        ensures!(suffix_tree.is_consistent_with(text));
+        ensures_consistent_with!(suffix_tree, text);
         
         suffix_tree
     }
 
-    unsafe fn walk_down(&mut self, child_text_slice: &[T], offset: usize, curr_node: *mut PSTInner<T>) -> WalkDown<T> {
+    // Jumps to the suffix link of `curr_node`, then walks down by `offset` number of characters along the edges that
+    // match a prefix of `child_text_slice`, which should be a slice starting at some index in `text_prefix`.
+    unsafe fn walk_down(&mut self, child_text_slice: &[T], offset: usize, curr_node: *mut PSTNode<T>) -> PSTPositionPointer<T> {
+        requires!(child_text_slice.len() >= offset);
+
         unsafe {
             match (*curr_node).suffix_link {
                 Some(ptr) => {
@@ -317,19 +364,19 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                                 match Ord::cmp(&ncs_size, &(offset - j)) {
                                     Less => {
-                                        next_node = &raw mut *next_child.subtree;
+                                        next_node = &raw mut *next_child.child_node;
                                         j += ncs_size;
                                     }
                                     Equal => {
                                         // Next case is A, B, or C
-                                        return WalkDown {
-                                            node: &raw mut *next_child.subtree,
+                                        return PSTPositionPointer {
+                                            node: &raw mut *next_child.child_node,
                                             child_offset: None,
                                         };
                                     }
                                     Greater => {
                                         // Next case is E
-                                        return WalkDown {
+                                        return PSTPositionPointer {
                                             node: next_node,
                                             child_offset: Some((&raw mut **next_child, offset - j)),
                                         };
@@ -338,7 +385,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                             }
                             None => {
                                 // Next case is E
-                                return WalkDown {
+                                return PSTPositionPointer {
                                     node: next_node,
                                     child_offset: Some((&raw mut **next_child, offset - j)),
                                 };
@@ -363,7 +410,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                         match (next_child.slice.1, (offset - j)) {
                             (_, 0) => {
                                 // Next case is A, B, or C
-                                return WalkDown {
+                                return PSTPositionPointer {
                                     node: next_node,
                                     child_offset: None,
                                 };
@@ -373,19 +420,19 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                                 match Ord::cmp(&ncs_size, &(offset - j)) {
                                     Less => {
-                                        next_node = &raw mut *next_child.subtree;
+                                        next_node = &raw mut *next_child.child_node;
                                         j += ncs_size;
                                     }
                                     Equal => {
                                         // Next case is A, B, or C
-                                        return WalkDown {
-                                            node: &raw mut *next_child.subtree,
+                                        return PSTPositionPointer {
+                                            node: &raw mut *next_child.child_node,
                                             child_offset: None,
                                         };
                                     }
                                     Greater => {
                                         // Next case is E
-                                        return WalkDown {
+                                        return PSTPositionPointer {
                                             node: next_node,
                                             child_offset: Some((&raw mut **next_child, offset - j)),
                                         };
@@ -394,7 +441,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                             }
                             (None, _) => {
                                 // Next case is E
-                                return WalkDown {
+                                return PSTPositionPointer {
                                     node: next_node,
                                     child_offset: Some((&raw mut **next_child, offset - j)),
                                 };
@@ -406,21 +453,21 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         }
     }
 
-    pub fn push(&mut self, curr_text: &[T], curr_text_with_pushed_char: &[T]) {
-        requires!(curr_text_with_pushed_char.len() == curr_text.len() + 1);
-        requires!(curr_text_with_pushed_char[0..curr_text.len()] == *curr_text);
+    // Appends one character to the partial suffix tree by running one phase of Ukkonen's algorithm. The
+    // `text_prefix_with_pushed_char` argument should be the prefix of the text which contains all characters up to and
+    // including the character being pushed.
+    pub fn push(&mut self, text_prefix_with_pushed_char: &[T]) {
+        let i = text_prefix_with_pushed_char.len() - 1;
+        let ch = text_prefix_with_pushed_char[i];
+        let text = text_prefix_with_pushed_char;
 
-        let i = curr_text.len();
-        let ch = curr_text_with_pushed_char[i];
-        let text = curr_text_with_pushed_char;
-
-        requires_consistent_with!(self, curr_text);
+        requires_consistent_with!(self, &text_prefix_with_pushed_char[0..i]);
 
         unsafe {
             let mut curr_node = self.last_phase_node;
             let mut curr_child_offset = self.last_phase_child_offset;
 
-            let mut link_back_to: Option<*mut PSTInner<T>> = None;
+            let mut link_back_to: Option<*mut PSTNode<T>> = None;
 
             'phase: loop {
                 match curr_child_offset {
@@ -429,7 +476,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                             None => {
                                 // Case B
 
-                                let child_node = Box::new(PSTInner {
+                                let child_node = Box::new(PSTNode {
                                     children: HashMap::new(),
                                     is_suffix: true,
                                     suffix_link: None,
@@ -437,7 +484,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                                 (*curr_node).children.insert(ch, Box::new(PSTChild {
                                     slice: (i, None),
-                                    subtree: child_node,
+                                    child_node,
                                 }));
 
                                 debug_assert!(link_back_to.is_none());
@@ -462,7 +509,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                                 match child.slice.1 {
                                     Some(cs1) if cs1 - child.slice.0 == 1 => {
-                                        self.last_phase_node = &raw mut *child.subtree;
+                                        self.last_phase_node = &raw mut *child.child_node;
                                         self.last_phase_child_offset = None;
                                     }
                                     _ => {
@@ -486,7 +533,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                             match (*child).slice.1 {
                                 Some(cs1) if cs1 - (*child).slice.0 == offset + 1 => {
-                                    self.last_phase_node = &raw mut *(*child).subtree;
+                                    self.last_phase_node = &raw mut *(*child).child_node;
                                     self.last_phase_child_offset = None;
                                 }
                                 _ => {
@@ -502,7 +549,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                             let old_cs1 = (*child).slice.1;
                             (*child).slice.1 = Some((*child).slice.0 + offset);
 
-                            let this_child_node = Box::new(PSTInner {
+                            let this_child_node = Box::new(PSTNode {
                                 children: HashMap::new(),
                                 is_suffix: true,
                                 suffix_link: None,
@@ -511,24 +558,24 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                             let mut split_node_children = HashMap::new();
                             split_node_children.insert(ch, Box::new(PSTChild {
                                 slice: (i, None),
-                                subtree: this_child_node,
+                                child_node: this_child_node,
                             }));
 
-                            let split_node = Box::new(PSTInner {
+                            let split_node = Box::new(PSTNode {
                                 children: split_node_children,
                                 is_suffix: false,
                                 suffix_link: None,
                             });
 
-                            let old_child_node = std::mem::replace(&mut (*child).subtree, split_node);
+                            let old_child_node = std::mem::replace(&mut (*child).child_node, split_node);
 
-                            (*child).subtree.children.insert(text[(*child).slice.0 + offset], Box::new(PSTChild {
+                            (*child).child_node.children.insert(text[(*child).slice.0 + offset], Box::new(PSTChild {
                                 slice: ((*child).slice.0 + offset, old_cs1),
-                                subtree: old_child_node,
+                                child_node: old_child_node,
                             }));
 
                             if let Some(lbt) = link_back_to {
-                                (*lbt).suffix_link = Some(&raw mut *(*child).subtree);
+                                (*lbt).suffix_link = Some(&raw mut *(*child).child_node);
                                 link_back_to = None;
                             }
 
@@ -540,11 +587,11 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                             match curr_child_offset {
                                 None => {
                                     // Next case is A, B, or C
-                                    (*child).subtree.suffix_link = Some(curr_node);
+                                    (*child).child_node.suffix_link = Some(curr_node);
                                 }
                                 Some(_) => {
                                     // Next case is E
-                                    link_back_to = Some(&raw mut *(*child).subtree);
+                                    link_back_to = Some(&raw mut *(*child).child_node);
                                 }
                             }
                         }
@@ -555,10 +602,14 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
             debug_assert!(link_back_to.is_none());
         }
 
-        ensures_consistent_with!(self, curr_text_with_pushed_char);
+        ensures_consistent_with!(self, text_prefix_with_pushed_char);
     }
 
-    // Final phase: analogous to inserting '$' (for some character '$' not in T)
+    // Appends an imaginary end-of-text character to the partial suffix tree by running one phase of Ukkonen's
+    // algorithm. Unlike `push`, this doesn't create child nodes. Instead, it just marks nodes by setting `is_suffix` to
+    // true. This may only be called once on a partial suffix tree, and only after all characters have been `push`ed to
+    // it, and it must be called before `to_suffix_tree`. The `text` argument should be the full text which the suffix
+    // tree being built will represent.
     pub fn finalize(&mut self, text: &[T]) {
         requires_consistent_with!(self, text);
 
@@ -567,7 +618,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
             let mut curr_child_offset = self.last_phase_child_offset;
 
             #[cfg(debug_assertions)]
-            let mut link_back_to: Option<*mut PSTInner<T>> = None;
+            let mut link_back_to: Option<*mut PSTNode<T>> = None;
 
             'phase: loop {
                 match curr_child_offset {
@@ -607,22 +658,22 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                         let old_cs1 = (*child).slice.1;
                         (*child).slice.1 = Some((*child).slice.0 + offset);
 
-                        let split_node = Box::new(PSTInner {
+                        let split_node = Box::new(PSTNode {
                             children: HashMap::new(),
                             is_suffix: true,
                             suffix_link: None,
                         });
 
-                        let old_child_node = std::mem::replace(&mut (*child).subtree, split_node);
+                        let old_child_node = std::mem::replace(&mut (*child).child_node, split_node);
 
-                        (*child).subtree.children.insert(text[(*child).slice.0 + offset], Box::new(PSTChild {
+                        (*child).child_node.children.insert(text[(*child).slice.0 + offset], Box::new(PSTChild {
                             slice: ((*child).slice.0 + offset, old_cs1),
-                            subtree: old_child_node,
+                            child_node: old_child_node,
                         }));
 
                         #[cfg(debug_assertions)]
                         if let Some(lbt) = link_back_to {
-                            (*lbt).suffix_link = Some(&raw mut *(*child).subtree);
+                            (*lbt).suffix_link = Some(&raw mut *(*child).child_node);
                             link_back_to = None;
                         }
 
@@ -635,11 +686,11 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                         match curr_child_offset {
                             None => {
                                 // Next case is A, B, or C
-                                (*child).subtree.suffix_link = Some(curr_node);
+                                (*child).child_node.suffix_link = Some(curr_node);
                             }
                             Some(_) => {
                                 // Next case is E
-                                link_back_to = Some(&raw mut *(*child).subtree);
+                                link_back_to = Some(&raw mut *(*child).child_node);
                             }
                         }
                     }

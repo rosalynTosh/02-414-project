@@ -1,6 +1,6 @@
 use std::io;
 
-use project_02_414::text_matchers::suffix_tree::construct_suffix_tree;
+use project_02_414::text_matchers::suffix_tree::SuffixTree;
 
 fn main() -> io::Result<()> {
     println!("Construct suffix tree of (single-line) string:");
@@ -11,7 +11,7 @@ fn main() -> io::Result<()> {
 
     let input_chars = input.chars().collect::<Vec<_>>();
 
-    let suffix_tree = construct_suffix_tree(&input_chars[..(&input_chars.len() - 1)]);
+    let suffix_tree = SuffixTree::construct(&input_chars[..(&input_chars.len() - 1)]);
 
     println!("\nSuffix Tree:");
     dbg!(suffix_tree);

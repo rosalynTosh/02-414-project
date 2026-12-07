@@ -6,6 +6,8 @@ pub struct KmpSpmMatcher<'p, T: Eq> {
     spm: Vec<usize>,
 }
 
+/// An iterator over match indices returned by a [`KmpSpmMatcher`]. The item type is [`usize`], representing the
+/// number of characters preceding the match (or equivalently, the index of the first character in the match).
 pub struct KmpSpmIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m KmpSpmMatcher<'p, T>,
     text: &'t [T],
@@ -55,12 +57,12 @@ impl<'p, T: Eq + 'p> PatternMatcher<'p, T> for KmpSpmMatcher<'p, T> {
         Some(KmpSpmMatcher {
             pattern,
             spm: {
-                let z_array = z_algorithm::construct_z_array(pattern);
+                let z_array = z_algorithm::ZArray::construct_unchecked(pattern);
                 let mut spm: Vec<usize> = vec![0; pattern.len() + 1];
 
                 let mut i = pattern.len() - 1;
                 while i >= 1 {
-                    spm[i + z_array[i]] = z_array[i];
+                    spm[i + z_array.index_unchecked(i)] = z_array.index_unchecked(i);
                     i -= 1;
                 }
 
