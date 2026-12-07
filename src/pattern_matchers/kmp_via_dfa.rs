@@ -3,6 +3,9 @@ use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 /// Implements Knuth-Morris-Pratt as a [`PatternMatcher`] via DFAs.
 pub struct KmpDfaMatcher<'p, T: Eq> {
     pattern: &'p [T],
+
+    // The memo array; memo[k] is defined as the length of the longest proper suffix of the pattern that is also a
+    // prefix of the pattern.
     memo: Vec<usize>,
 }
 
@@ -11,30 +14,33 @@ pub struct KmpDfaMatcher<'p, T: Eq> {
 pub struct KmpDfaIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m KmpDfaMatcher<'p, T>,
     text: &'t [T],
-    i: usize,
-    j: usize,
+
+    // Current index into the pattern.
+    p: usize,
+    // Current index into the text.
+    c: usize,
 }
 
 impl<'m, 'p, 't, T: Eq> Iterator for KmpDfaIndexIterator<'m, 'p, 't, T> {
     type Item = usize;
 
     fn next(&mut self) -> Option<Self::Item> {
-        while self.i < self.text.len() {
-            while self.j > 0 && self.text[self.i] != self.matcher.pattern[self.j] {
-                self.j = self.matcher.memo[self.j];
+        while self.c < self.text.len() {
+            while self.p > 0 && self.text[self.c] != self.matcher.pattern[self.p] {
+                self.p = self.matcher.memo[self.p];
             }
 
-            if self.text[self.i] == self.matcher.pattern[self.j] {
-                self.j += 1;
+            if self.text[self.c] == self.matcher.pattern[self.p] {
+                self.p += 1;
             }
 
-            if self.j == self.matcher.pattern.len() {
-                self.j = self.matcher.memo[self.j];
-                self.i += 1;
-                return Some(self.i - self.matcher.pattern.len());
+            if self.p == self.matcher.pattern.len() {
+                self.p = self.matcher.memo[self.p];
+                self.c += 1;
+                return Some(self.c - self.matcher.pattern.len());
             }
 
-            self.i += 1;
+            self.c += 1;
         }
 
         None
@@ -79,8 +85,8 @@ impl<'p, T: Eq + 'p> PatternMatcher<'p, T> for KmpDfaMatcher<'p, T> {
         KmpDfaIndexIterator {
             matcher: self,
             text,
-            i: 0,
-            j: 0,
+            p: 0,
+            c: 0,
         }
     }
 }

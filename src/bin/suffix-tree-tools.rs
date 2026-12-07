@@ -88,7 +88,7 @@ fn main() -> io::Result<()> {
 
     match mode {
         Mode::Bytes => {
-            let suffix_tree = SuffixTree::construct(&file_conts);
+            let suffix_tree = SuffixTree::construct(&file_conts).expect("Empty file");
 
             run_suffix_tree_tools(&file_conts, suffix_tree, |bytes| bytes, |str| u8::from_str_radix(str, 10).ok())?;
         }
@@ -96,7 +96,7 @@ fn main() -> io::Result<()> {
             let chars: Vec<char> = String::from_utf8(file_conts).unwrap_or_else(|err| {
                 panic!("Couldn't convert file to UTF-8: {}", err);
             }).chars().collect();
-            let suffix_tree = SuffixTree::construct(&chars);
+            let suffix_tree = SuffixTree::construct(&chars).expect("Empty file");
 
             run_suffix_tree_tools(&chars, suffix_tree, |chars| String::from_iter(chars.iter()), |str| {
                 let mut chars = str.chars();
@@ -111,7 +111,7 @@ fn main() -> io::Result<()> {
                 panic!("Couldn't convert file to UTF-8: {}", err);
             });
             let words: Vec<&str> = string.trim().split_whitespace().collect();
-            let suffix_tree = SuffixTree::construct(&words);
+            let suffix_tree = SuffixTree::construct(&words).expect("Empty file");
 
             run_suffix_tree_tools(&words, suffix_tree, |words| words.join(" "), |_| None)?;
         }

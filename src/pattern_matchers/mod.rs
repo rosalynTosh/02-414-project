@@ -1,3 +1,5 @@
+//! Implementations of [`PatternMatcher`](crate::PatternMatcher).
+
 pub mod naive;
 pub mod z_algorithm;
 pub mod kmp_via_dfa;

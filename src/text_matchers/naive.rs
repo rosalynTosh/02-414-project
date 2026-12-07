@@ -1,6 +1,9 @@
 use crate::{text_matcher::TextMatcher, text_matcher_unit_tests};
 
 /// Implements the naive exact matching algorithm as a [`TextMatcher`].
+/// 
+/// This algorithm has a worst-case time complexity of O(pattern.len() * text.len()), which is suboptimal. It does no
+/// preprocessing of the text.
 pub struct NaiveMatcher<'t, T: Eq> {
     text: &'t [T],
 }

@@ -1,13 +1,21 @@
 use crate::{macros::requires, pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
+/// Represents the Z-array corresponding to a slice.
+/// 
+/// The Z-array of a slice is an array of nonnegative integers with certain properties that make it useful for quickly
+/// finding exact matches. Specifically, if the `i`th element in the Z-array is `z`, then `z` is the largest integer
+/// such that `slice[0..z] == slice[i..i + z]` holds.
 #[derive(Debug)]
 pub struct ZArray {
+    // The Z-array, offset by 1 (so `z_array[0]` corresponds to index 1 of the slice).
     z_array: Vec<usize>,
 }
 
 impl ZArray {
-    pub fn construct_unchecked<T: Eq>(string: &[T]) -> Self {
-        let size = string.len();
+    /// Constructs a Z-array from a slice. The slice must have a length greater than 0. Use [`ZArray::construct`] if
+    /// you can't guarantee this condition is met.
+    pub fn construct_unchecked<T: Eq>(slice: &[T]) -> Self {
+        let size = slice.len();
 
         requires!(size > 0);
 
@@ -19,7 +27,7 @@ impl ZArray {
 
         let mut mismatch: Option<usize> = None;
         for k in 0..(size - 1) {
-            if string[k] != string[k + 1] {
+            if slice[k] != slice[k + 1] {
                 mismatch = Some(k);
                 break;
             }
@@ -41,7 +49,7 @@ impl ZArray {
                     z_array.push(offset_z);
                 } else {
                     for k in (hi - i)..(size - i) {
-                        if string[k] != string[k + i] {
+                        if slice[k] != slice[k + i] {
                             z_array.push(k);
                             lo = i;
                             hi = i + k;
@@ -55,7 +63,7 @@ impl ZArray {
                 }
             } else {
                 for k in 0..(size - i) {
-                    if string[k] != string[k + i] {
+                    if slice[k] != slice[k + i] {
                         z_array.push(k);
                         lo = i;
                         hi = i + k;
@@ -72,25 +80,23 @@ impl ZArray {
         Self { z_array }
     }
 
-    /// Constructs a Z-array from a slice.
-    /// 
-    /// The Z-array of a slice `string` is an array of nonnegative integers with certain properties that make it useful for quickly finding matches. Specifically, if the `i`th element in the Z-array is `z`, then `z` is the largest integer such that `string[0..z] == string[i..i + z]` holds.
-    /// 
-    /// This function takes `string` in the form of a slice over a type `T`. If you want to pass a [`String`]/[`str`] to the function, you can take several approaches:
-    /// 1. You could call [`str::chars`] on the string, collect the [`char`]s into a [`Vec`], and pass it as a slice of chars
-    /// 2. You could call [`str::as_bytes`] and pass the slice of [`u8`]s
-    /// 
-    /// The [`str::as_bytes`] approach is fastest, since it's just returning a reference to the same slice of memory used by the [`str`]. However, the Z-array will count in bytes of UTF-8 rather than characters or graphemes, which may not be intuitive in some cases. The [`str::chars`] approach requires allocating a new collection of [`char`]s, so it takes an additional amount of time and space linear to the length of `string`.
-    pub fn construct<T: Eq>(string: &[T]) -> Option<Self> {
-        let size = string.len();
+    /// Constructs a Z-array from a slice. Returns `None` if (and only if) the slice has length 0. You may use
+    /// [`ZArray::construct_unchecked`] if you can guarantee the slice has a length greater than 0.
+    pub fn construct<T: Eq>(slice: &[T]) -> Option<Self> {
+        let size = slice.len();
 
         if size == 0 {
             return None;
         }
 
-        Some(Self::construct_unchecked(string))
+        Some(Self::construct_unchecked(slice))
     }
 
+    /// Looks up the index `i` in the Z-array, returning the largest integer `z` such that
+    /// `slice[0..z] == slice[i..i + z]` holds for the `slice` the Z-array was constructed from. Return the length of
+    /// slice if `i` is 0, returns 0 if `i` is the length of the slice, and returns `None` if `i` is greater than
+    /// the length of `slice`. You may use [`ZArray::index_unchecked`] if you can guarantee `i` is greater than 0 and
+    /// less than the length of the slice.
     pub fn index(&self, i: usize) -> Option<usize> {
         if i == 0 {
             Some(self.z_array.len() + 1)
@@ -103,6 +109,10 @@ impl ZArray {
         }
     }
 
+    /// Looks up the index `i` in the Z-array, returning the largest integer `z` such that
+    /// `slice[0..z] == slice[i..i + z]` holds for the `slice` the Z-array was constructed from. The index `i` must be
+    /// greater than 0 and less than the length of the slice. Use [`ZArray::index`] if you can't guarantee this
+    /// condition is met.
     pub fn index_unchecked(&self, i: usize) -> usize {
         requires!(0 < i && i < self.z_array.len() + 1);
 
@@ -121,7 +131,13 @@ pub struct ZAlgorithmMatcher<'p, T: Eq> {
 pub struct ZAlgorithmIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m ZAlgorithmMatcher<'p, T>,
     text: &'t [T],
+
+    // The current index into the text.
     i: usize,
+    // The lo (inclusive) and hi (exclusive) indices of the Z-box (longest possible substring at a given starting point
+    // in the pattern that matches a prefix of the pattern) with the hi bound that's furthest-right that has been
+    // found so far. If the index `i` is inside the Z-box, the Z-array gives useful information about whether `i` is the
+    // start of a prefix of the pattern.
     lo: usize,
     hi: usize,
 }

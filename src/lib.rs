@@ -18,6 +18,13 @@
 //! - The [`ZArray`](pattern_matchers::z_algorithm::ZArray) type
 //! - The [`SuffixTree`](text_matchers::suffix_tree::SuffixTree) type
 //! - The [`SuffixTreeViewer`](text_matchers::suffix_tree::SuffixTreeViewer) type, which provides an interface for traversing suffix trees
+//! 
+//! TODO: fix the following:
+//! This function takes `string` in the form of a slice over a type `T`. If you want to pass a [`String`]/[`str`] to the function, you can take several approaches:
+//! 1. You could call [`str::chars`] on the string, collect the [`char`]s into a [`Vec`], and pass it as a slice of chars
+//! 2. You could call [`str::as_bytes`] and pass the slice of [`u8`]s
+//! 
+//! The [`str::as_bytes`] approach is fastest, since it's just returning a reference to the same slice of memory used by the [`str`]. However, the Z-array will count in bytes of UTF-8 rather than characters or graphemes, which may not be intuitive in some cases. The [`str::chars`] approach requires allocating a new collection of [`char`]s, so it takes an additional amount of time and space linear to the length of `string`.
 
 mod pattern_matcher;
 pub mod pattern_matchers;

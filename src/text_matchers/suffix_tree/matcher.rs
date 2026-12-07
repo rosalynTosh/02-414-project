@@ -7,9 +7,11 @@ use crate::{text_matcher::TextMatcher, text_matcher_unit_tests, text_matchers::s
 /// Takes `O(text.len())`-time to construct the matcher, `O(pattern.len())`-time to instantiate the match iterator, and
 /// `O(1)` amortized time per index outputted.
 /// 
-/// Suffix trees, described in further detail in the documentation of [`SuffixTree`], 
+/// Suffix trees are described in further detail in the documentation of [`SuffixTree`].
 pub struct SuffixTreeMatcher<'t, T: Eq + Hash + Copy + Debug> {
     text: &'t [T],
+
+    // Suffix tree corresponding to the text.
     suffix_tree: SuffixTree<T>,
 }
 
@@ -17,13 +19,14 @@ pub struct SuffixTreeMatcher<'t, T: Eq + Hash + Copy + Debug> {
 /// number of characters preceding the match (or equivalently, the index of the first character in the match, if the
 /// pattern is a non-empty string).
 pub struct SuffixTreeIndexIterator<'m, T: Eq + Hash + Copy + Debug> {
+    // Stack of nodes in the suffix tree. All suffix indices in these nodes and their descendants correspond to matches,
+    // but have not yet been returned by the iterator.
     traversal_stack: Vec<&'m STNode<T>>,
 }
 
 impl<'m, 'p, 't, T: Eq + Hash + Copy + Debug> Iterator for SuffixTreeIndexIterator<'m, T> {
     type Item = usize;
 
-    /// `O(1)` amortized; worst-case time for a single iteration can be up to `O(log(text.len()))` in the worst case scenario
     fn next(&mut self) -> Option<Self::Item> {
         loop {
             match self.traversal_stack.pop() {
@@ -45,7 +48,6 @@ impl<'m, 'p, 't, T: Eq + Hash + Copy + Debug> Iterator for SuffixTreeIndexIterat
 impl<'t, T: Eq + Hash + Copy + Debug> TextMatcher<'t, T> for SuffixTreeMatcher<'t, T> {
     type IndexIterator<'i, 'p> = SuffixTreeIndexIterator<'i, T> where Self: 'i, T: 'p;
 
-    /// Makes no guarantees about when output will be `Some` or `None`. Takes `O(text.len())`-time, since it calls [`construct_suffix_tree`].
     fn from_text(text: &'t [T]) -> Option<SuffixTreeMatcher<'t, T>> {
         if text.len() == 0 {
             return None;
@@ -53,11 +55,10 @@ impl<'t, T: Eq + Hash + Copy + Debug> TextMatcher<'t, T> for SuffixTreeMatcher<'
 
         Some(SuffixTreeMatcher {
             text,
-            suffix_tree: SuffixTree::construct(text),
+            suffix_tree: SuffixTree::construct_unchecked(text),
         })
     }
 
-    /// Takes `O(pattern.len())`-time to return an iterator.
     fn find_indices_of<'i, 'p>(&'i self, pattern: &'p [T]) -> Self::IndexIterator<'i, 'p> {
         let mut node: &STNode<T> = &self.suffix_tree.inner;
         let mut p: usize = 0;

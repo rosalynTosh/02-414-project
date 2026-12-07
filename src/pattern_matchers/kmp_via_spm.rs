@@ -4,6 +4,10 @@ use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests, pattern
 /// Z-arrays.
 pub struct KmpSpmMatcher<'p, T: Eq> {
     pattern: &'p [T],
+
+    // The spm (suffix-prefix mismatch) array; spm[i] is defined as the length of the longest substring of the pattern
+    // that ends at i, and matches a prefix of the pattern, and is not followed by a character that matches the
+    // character following the matching prefix of the pattern.
     spm: Vec<usize>,
 }
 
@@ -12,7 +16,10 @@ pub struct KmpSpmMatcher<'p, T: Eq> {
 pub struct KmpSpmIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m KmpSpmMatcher<'p, T>,
     text: &'t [T],
+
+    // Current index into the pattern.
     p: usize,
+    // Current index into the text.
     c: usize,
 }
 

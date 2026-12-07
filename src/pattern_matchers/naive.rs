@@ -1,6 +1,9 @@
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
 /// Implements the naive exact matching algorithm as a [`PatternMatcher`].
+/// 
+/// This algorithm has a worst-case time complexity of O(pattern.len() * text.len()), which is suboptimal. It does no
+/// preprocessing of the pattern.
 pub struct NaiveMatcher<'p, T: Eq> {
     pattern: &'p [T],
 }
@@ -11,6 +14,8 @@ pub struct NaiveMatcher<'p, T: Eq> {
 pub struct NaiveIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m NaiveMatcher<'p, T>,
     text: &'t [T],
+
+    // Current index into the text.
     i: usize,
 }
 

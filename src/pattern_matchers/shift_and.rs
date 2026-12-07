@@ -2,9 +2,13 @@ use std::{collections::HashMap, hash::Hash};
 
 use crate::{pattern_matcher::PatternMatcher, pattern_matcher_unit_tests};
 
-/// Implements the Shift-And algorithm as a [`PatternMatcher`].
+/// Implements the Shift-And algorithm as a [`PatternMatcher`], using 64-bit strings. Will reject patterns over 64
+/// characters in length.
 pub struct ShiftAndMatcher<'p, T: Eq + Hash + Copy> {
     pattern: &'p [T],
+
+    // For any character `c` in the pattern, maps `c` to a 64-bit unsigned integer with the property that the bit at the
+    // `k`th power of 2 is set to 1 if and only if the `k`th character of the pattern is `c`.
     pattern_bitstrings: HashMap<T, u64>,
 }
 
@@ -13,7 +17,11 @@ pub struct ShiftAndMatcher<'p, T: Eq + Hash + Copy> {
 pub struct ShiftAndIndexIterator<'m, 'p, 't, T: Eq + Hash + Copy> {
     matcher: &'m ShiftAndMatcher<'p, T>,
     text: &'t [T],
+
+    // Current index into the text.
     i: usize,
+    // Bitstring with the property that the bit representing the `k`th power of 2 is set to 1 if and only if the slice
+    // of the pattern from `0` to `k` matches a suffix of the slice of the text from `0` to `i`.
     curr_bitstring: u64,
 }
 
