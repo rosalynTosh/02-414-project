@@ -109,6 +109,9 @@
 //! [`KmpSpmMatcher`](pattern_matchers::kmp_via_spm::KmpSpmMatcher). The other non-naive pattern matchers may outperform
 //! it in certain niche cases, but it's unlikely to be by a significant factor. If you're matching many patterns against
 //! a single text, you'll want to use [`SuffixTreeMatcher`](text_matchers::suffix_tree::SuffixTreeMatcher).
+//! 
+//! You can find graphs comparing the performance of the implementations (on texts and patterns with mostly `0`s and some
+//! infrequent `1`s) in the `benchmark_graphs/` directory.
 
 mod pattern_matcher;
 pub mod pattern_matchers;
