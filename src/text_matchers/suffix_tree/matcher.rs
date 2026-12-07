@@ -32,7 +32,6 @@ impl<'m, 'p, 't, T: Eq + Hash + Copy + Debug> Iterator for SuffixTreeIndexIterat
         loop {
             match self.traversal_stack.pop() {
                 Some(node) => {
-                    // todo: might use too much memory
                     self.traversal_stack.extend(node.children.values().map(|child| &*child.child_node));
 
                     if let Some(suffix_index) = node.suffix_index {

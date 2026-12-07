@@ -120,7 +120,6 @@ impl<T: Eq + Hash + Copy + Debug> PSTNode<T> {
                 panic!("Node {:?}: non-internal node not marked as a suffix", node as *const _);
             }
 
-            // todo: prevent this work being done multiple times
             match node.suffix_link {
                 Some(_) if !is_internal => {
                     panic!("Node {:?}: non-internal node with suffix link (points to {:?})", node as *const _, node.suffix_link);
@@ -251,9 +250,6 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     // never be used unless debugging the partial suffix tree implementation.
     pub fn assert_consistent_with(&self, text_prefix: &[T]) {
         self.inner.assert_consistent_with(text_prefix);
-
-        // todo: make sure last_phase_node is in self
-        // todo: make sure last_phase_child_offset is valid
     }
 }
 
@@ -374,7 +370,6 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                     loop {
                         let wrapped_nc = (*next_node).children.get_mut(&child_text_slice[j]);
 
-                        // We can safely unwrap this; why is left as an exercise to the reader (TODO)
                         let next_child = wrapped_nc.unwrap();
 
                         match next_child.slice.1 {
@@ -423,7 +418,6 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                     loop {
                         let wrapped_nc = (*next_node).children.get_mut(&child_text_slice[j]);
 
-                        // We can safely unwrap this; why is left as an exercise to the reader (TODO)
                         let next_child = wrapped_nc.unwrap();
 
                         match (next_child.slice.1, (offset - j)) {
