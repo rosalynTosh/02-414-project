@@ -4,8 +4,8 @@ use project_02_414::{PatternMatcher, TextMatcher, pattern_matchers::{kmp_via_dfa
 use rand::seq::SliceRandom;
 
 const CASES_COUNT: usize = 1024;
-const CASES_AVG_LOG_BITS: usize = 14usize;
-const CASES_MAX_LOG_BITS: usize = 16usize;
+const CASES_AVG_LOG_BITS: usize = 14;
+const CASES_MAX_LOG_BITS: usize = 16;
 const CASE_MULTIPLICITY: usize = 4;
 
 #[derive(Debug)]
