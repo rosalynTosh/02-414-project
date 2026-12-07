@@ -9,7 +9,7 @@ pub struct KmpDfaMatcher<'p, T: Eq> {
     memo: Vec<usize>,
 }
 
-/// An iterator over match indices returned by a [`KmpMemoMatcher`]. The item type is [`usize`], representing the number
+/// An iterator over match indices returned by a [`KmpDfaMatcher`]. The item type is [`usize`], representing the number
 /// of characters preceding the match (or equivalently, the index of the first character in the match).
 pub struct KmpDfaIndexIterator<'m, 'p, 't, T: Eq> {
     matcher: &'m KmpDfaMatcher<'p, T>,

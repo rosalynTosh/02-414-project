@@ -3,9 +3,9 @@ use std::{fs, io::{self, Write}, println, time::Instant};
 use project_02_414::{PatternMatcher, TextMatcher, pattern_matchers::{kmp_via_dfa::KmpDfaMatcher, kmp_via_spm::KmpSpmMatcher, naive::NaiveMatcher as NaivePatternMatcher, shift_and::ShiftAndMatcher, z_algorithm::ZAlgorithmMatcher}, text_matchers::{naive::NaiveMatcher as NaiveTextMatcher, suffix_tree::SuffixTreeMatcher}};
 use rand::seq::SliceRandom;
 
-const CASES_COUNT: usize = 1024;
-const CASES_AVG_LOG_BITS: usize = 14;
-const CASES_MAX_LOG_BITS: usize = 16;
+const HIGH_BITS: usize = 8;
+const LOW_BITS: usize = 8;
+const LOW_BITS_COUNT: usize = 4;
 const CASE_MULTIPLICITY: usize = 4;
 
 #[derive(Debug)]
@@ -19,49 +19,69 @@ enum Algorithm {
     SuffixTreeMatcher,
 }
 
+#[derive(Debug)]
+enum Mode {
+    Zeroes,
+    InfrequentOnes,
+    Bits,
+    Nibbles,
+    Bytes,
+}
+
+fn next_byte(mode: &Mode) -> u8 {
+    match mode {
+        Mode::Zeroes => 0u8,
+        Mode::InfrequentOnes => (rand::random_range(0..=16u8) == 0) as u8,
+        Mode::Bits => rand::random_range(0..=1u8),
+        Mode::Nibbles => rand::random_range(0..=0xfu8),
+        Mode::Bytes => rand::random_range(0..=0xffu8),
+    }
+}
+
 fn main() -> io::Result<()> {
+    let mode_arg = std::env::args().nth(1);
+    let mode= match mode_arg.as_deref() {
+        Some("zeroes") => Mode::Zeroes,
+        Some("infrequent_ones") => Mode::InfrequentOnes,
+        Some("bits") => Mode::Bits,
+        Some("nibbles") => Mode::Nibbles,
+        Some("bytes") => Mode::Bytes,
+        _ => panic!("Second argument must be one of: zeroes | infrequent_ones | bits | nibbles | bytes"),
+    };
+
     let benchmark_file_name = chrono::Utc::now().format("%Y-%m-%d-%H-%M-%S%.3f.log").to_string();
     let mut file = fs::OpenOptions::new().create_new(true).write(true).open(benchmark_file_name)?;
 
-    let mut cases: Vec<Vec<bool>> = vec![Vec::new()];
+    let mut cases: Vec<Vec<u8>> = Vec::new();
 
-    for i in 0..CASES_COUNT {
-        let size = loop {
-            let mut size = 1;
+    for i in 0..(1usize << HIGH_BITS) {
+        let high_mask = i << LOW_BITS;
 
-            while rand::random_range(0..CASES_AVG_LOG_BITS) != 0 {
-                size *= 2;
-                size += rand::random_range(0..2usize);
+        for _ in 0..LOW_BITS_COUNT {
+            let size = high_mask | rand::random_range(0..(1usize << LOW_BITS));
+
+            for _ in 0..CASE_MULTIPLICITY {
+                let mut bytestring: Vec<u8> = Vec::with_capacity(size);
+
+                for _ in 0..size {
+                    bytestring.push(next_byte(&mode));
+                }
+
+                cases.push(bytestring);
             }
-
-            if size < (1usize << CASES_MAX_LOG_BITS) {
-                break size;
-            }
-        };
-
-        println!("({}/{})\t {}", i, CASES_COUNT, size);
-
-        let mut bitstring: Vec<bool> = Vec::with_capacity(size);
-
-        for _ in 0..size {
-            bitstring.push(rand::random_range(0..1usize) != 0);
         }
-
-        cases.push(bitstring);
     }
 
-    let mut trials: Vec<(Algorithm, &[bool])> = Vec::new();
+    let mut trials: Vec<(Algorithm, &[u8])> = Vec::new();
 
     for case in &cases {
-        for _ in 0..CASE_MULTIPLICITY {
-            trials.push((Algorithm::NaivePatternMatcher, case));
-            trials.push((Algorithm::ZAlgorithmMatcher, case));
-            trials.push((Algorithm::KmpDfaMatcher, case));
-            trials.push((Algorithm::KmpSpmMatcher, case));
-            trials.push((Algorithm::ShiftAndMatcher, case));
-            trials.push((Algorithm::NaiveTextMatcher, case));
-            trials.push((Algorithm::SuffixTreeMatcher, case));
-        }
+        trials.push((Algorithm::NaivePatternMatcher, case));
+        trials.push((Algorithm::ZAlgorithmMatcher, case));
+        trials.push((Algorithm::KmpDfaMatcher, case));
+        trials.push((Algorithm::KmpSpmMatcher, case));
+        trials.push((Algorithm::ShiftAndMatcher, case));
+        trials.push((Algorithm::NaiveTextMatcher, case));
+        trials.push((Algorithm::SuffixTreeMatcher, case));
     }
     
     trials.shuffle(&mut rand::rng());
@@ -85,7 +105,7 @@ fn main() -> io::Result<()> {
 
                     let finish_time = Instant::now();
 
-                    file.write_all(format!("{} {} 8 {}\n", stringify!($Matcher), string.len(), (finish_time - start_time).as_nanos()).as_bytes())?;
+                    file.write_all(format!("{}\t{}\t{}\n", stringify!($Matcher), string.len(), ((finish_time - start_time).as_nanos() as f64) / 8.0).as_bytes())?;
                 }
             };
         }
@@ -107,7 +127,7 @@ fn main() -> io::Result<()> {
                     let finish_time = Instant::now();
 
                     if matcher.is_some() {
-                        file.write_all(format!("{} {} 8 {}\n", stringify!($Matcher), string.len(), (finish_time - start_time).as_nanos()).as_bytes())?;
+                        file.write_all(format!("{}\t{}\t{}\n", stringify!($Matcher), string.len(), ((finish_time - start_time).as_nanos() as f64) / 8.0).as_bytes())?;
                     }
                 }
             };

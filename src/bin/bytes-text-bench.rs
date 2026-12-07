@@ -3,59 +3,71 @@ use std::{fs, io::{self, Write}, println, time::Instant};
 use project_02_414::{TextMatcher, text_matchers::{naive::NaiveMatcher, suffix_tree::SuffixTreeMatcher}};
 use rand::seq::SliceRandom;
 
-const TEXTS_COUNT: usize = 256;
-const TEXTS_MIN_LOG_BITS: usize = 3;
-const TEXTS_AVG_LOG_BITS: usize = 12;
-const TEXTS_MAX_LOG_BITS: usize = 16;
-const PATTERNS_PER_SIZE: usize = 16;
-const CASE_MULTIPLICITY: usize = 1;
+const TEXT_HIGH_BITS: usize = 4;
+const TEXT_LOW_BITS: usize = 12;
+const TEXT_LOW_BITS_COUNT: usize = 4;
+const CASE_MULTIPLICITY: usize = 4;
 
 enum Algorithm<'t> {
-    NaiveMatcher(Option<NaiveMatcher<'t, bool>>),
-    SuffixTreeMatcher(Option<SuffixTreeMatcher<'t, bool>>),
+    NaiveMatcher(Option<NaiveMatcher<'t, u8>>),
+    SuffixTreeMatcher(Option<SuffixTreeMatcher<'t, u8>>),
+}
+
+#[derive(Debug)]
+enum Mode {
+    Zeroes,
+    InfrequentOnes,
+    Bits,
+    Nibbles,
+    Bytes,
+}
+
+fn next_byte(mode: &Mode) -> u8 {
+    match mode {
+        Mode::Zeroes => 0u8,
+        Mode::InfrequentOnes => (rand::random_range(0..=16u8) == 0) as u8,
+        Mode::Bits => rand::random_range(0..=1u8),
+        Mode::Nibbles => rand::random_range(0..=0xfu8),
+        Mode::Bytes => rand::random_range(0..=0xffu8),
+    }
 }
 
 fn main() -> io::Result<()> {
+    let mode_arg = std::env::args().nth(1);
+    let mode= match mode_arg.as_deref() {
+        Some("zeroes") => Mode::Zeroes,
+        Some("infrequent_ones") => Mode::InfrequentOnes,
+        Some("bits") => Mode::Bits,
+        Some("nibbles") => Mode::Nibbles,
+        Some("bytes") => Mode::Bytes,
+        _ => panic!("Second argument must be one of: zeroes | infrequent_ones | bits | nibbles | bytes"),
+    };
+
     let benchmark_file_name = chrono::Utc::now().format("%Y-%m-%d-%H-%M-%S%.3f.log").to_string();
     let mut file = fs::OpenOptions::new().create_new(true).write(true).open(benchmark_file_name)?;
 
-    let mut text_sizes: Vec<usize> = (0usize..TEXTS_MIN_LOG_BITS).collect();
+    let mut texts: Vec<Vec<u8>> = vec![Vec::new()];
 
-    for _ in 0..(TEXTS_COUNT - text_sizes.len()) {
-        let size = loop {
-            let mut size = 1;
+    for i in 0..(1usize << TEXT_HIGH_BITS) {
+        let high_mask = i << TEXT_LOW_BITS;
 
-            while rand::random_range(0..TEXTS_AVG_LOG_BITS) != 0 || size < (1usize << TEXTS_MIN_LOG_BITS) {
-                size *= 2;
-                size += rand::random_range(0..2usize);
+        for _ in 0..TEXT_LOW_BITS_COUNT {
+            let size = high_mask | rand::random_range(0..(1usize << TEXT_LOW_BITS));
+
+            let mut bytestring: Vec<u8> = Vec::with_capacity(size);
+
+            for _ in 0..size {
+                bytestring.push(next_byte(&mode));
             }
 
-            if size < (1usize << TEXTS_MAX_LOG_BITS) {
-                break size;
-            }
-        };
-
-        text_sizes.push(size);
-    }
-
-    let mut texts: Vec<Vec<bool>> = Vec::new();
-
-    for (i, size) in text_sizes.into_iter().enumerate() {
-        println!("({}/{})\t {}", i, TEXTS_COUNT, size);
-
-        let mut bitstring: Vec<bool> = Vec::with_capacity(size);
-
-        for _ in 0..size {
-            bitstring.push(rand::random_range(0..2usize) != 0);
+            texts.push(bytestring);
         }
-
-        texts.push(bitstring);
     }
 
-    let mut text_patterns: Vec<(&[bool], Vec<Vec<bool>>)> = Vec::with_capacity(texts.len());
+    let mut text_patterns: Vec<(&[u8], Vec<Vec<u8>>)> = Vec::with_capacity(texts.len());
 
     for (i, text) in texts.iter().enumerate() {
-        println!("({}/{})", i, TEXTS_COUNT);
+        println!("({}/{})", i, texts.len());
 
         let mut log_2_size: usize = 0;
         let mut i: usize = 1;
@@ -66,7 +78,7 @@ fn main() -> io::Result<()> {
 
         let pattern_sizes = log_2_size + 1;
 
-        let mut patterns: Vec<Vec<bool>> = Vec::with_capacity(pattern_sizes * PATTERNS_PER_SIZE);
+        let mut patterns: Vec<Vec<u8>> = Vec::with_capacity(pattern_sizes);
 
         for _ in 0..pattern_sizes {
             let log_size = rand::random_range(0..=log_2_size);
@@ -76,36 +88,34 @@ fn main() -> io::Result<()> {
                 size += rand::random_range(0..2usize);
             }
 
-            for _ in 0..PATTERNS_PER_SIZE {
-                let mut bitstring: Vec<bool> = Vec::with_capacity(size);
+            for _ in 0..CASE_MULTIPLICITY {
+                let mut bytestring: Vec<u8> = Vec::with_capacity(size);
 
                 for _ in 0..size {
-                    bitstring.push(rand::random_range(0..1usize) != 0);
+                    bytestring.push(next_byte(&mode));
                 }
 
-                patterns.push(bitstring);
+                patterns.push(bytestring);
             }
         }
 
         text_patterns.push((text, patterns));
     }
 
-    let mut matcher_patterns: Vec<(Algorithm, &[bool], &[Vec<bool>])> = Vec::with_capacity(text_patterns.len() * 2);
+    let mut matcher_patterns: Vec<(Algorithm, &[u8], &[Vec<u8>])> = Vec::with_capacity(text_patterns.len() * 2);
 
     for (text, patterns) in &text_patterns {
         matcher_patterns.push((Algorithm::NaiveMatcher(NaiveMatcher::from_text(text)), text, patterns));
         matcher_patterns.push((Algorithm::SuffixTreeMatcher(SuffixTreeMatcher::from_text(text)), text, patterns));
     }
 
-    let mut trials: Vec<(&Algorithm, &[bool], &[bool])> = Vec::new();
+    let mut trials: Vec<(&Algorithm, &[u8], &[u8])> = Vec::new();
 
     for (i, (matcher, text, patterns)) in matcher_patterns.iter().enumerate() {
         println!("({}/{}) {} {}", i, matcher_patterns.len(), text.len(), patterns.len());
 
         for pattern in *patterns {
-            for _ in 0..CASE_MULTIPLICITY {
-                trials.push((&matcher, text, pattern));
-            }
+            trials.push((&matcher, text, pattern));
         }
     }
 
@@ -131,7 +141,7 @@ fn main() -> io::Result<()> {
 
                         let finish_time = Instant::now();
 
-                        file.write_all(format!("{} {} {} {} 8 {}\n", $name, text.len(), pattern.len(), count, (finish_time - start_time).as_nanos()).as_bytes())?;
+                        file.write_all(format!("{}\t{}\t{}\t{}\t{}\n", $name, text.len(), pattern.len(), count, ((finish_time - start_time).as_nanos() as f64) / 8.0).as_bytes())?;
                     }
                 }
             };
