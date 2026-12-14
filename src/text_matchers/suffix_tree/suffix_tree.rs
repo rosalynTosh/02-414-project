@@ -25,6 +25,22 @@ pub struct SuffixTree<T: Eq + Hash + Copy> {
     pub(crate) inner: Box<STNode<T>>,
 }
 
+impl<T: Eq + Hash + Copy> Drop for STNode<T> {
+    fn drop(&mut self) {
+        let mut stack = Vec::new();
+
+        while let Some(key) = self.children.keys().next().copied() {
+            stack.push(self.children.remove(&key).unwrap().child_node);
+        }
+
+        while let Some(mut node) = stack.pop() {
+            while let Some(key) = node.children.keys().next().copied() {
+                stack.push(node.children.remove(&key).unwrap().child_node);
+            }
+        }
+    }
+}
+
 #[cfg(debug_assertions)]
 impl<T: Eq + Hash + Copy + Debug> STNode<T> {
     // Asserts that a suffix tree node is a valid root node for the text given. Only available when compiling with debug

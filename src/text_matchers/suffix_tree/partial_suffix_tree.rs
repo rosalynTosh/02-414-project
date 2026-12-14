@@ -34,6 +34,22 @@ pub(super) struct PSTNode<T: Eq + Hash + Copy> {
     pub(super) suffix_link: Option<*mut PSTNode<T>>,
 }
 
+impl<T: Eq + Hash + Copy> Drop for PSTNode<T> {
+    fn drop(&mut self) {
+        let mut stack = Vec::new();
+
+        while let Some(key) = self.children.keys().next().copied() {
+            stack.push(self.children.remove(&key).unwrap().child_node);
+        }
+
+        while let Some(mut node) = stack.pop() {
+            while let Some(key) = node.children.keys().next().copied() {
+                stack.push(node.children.remove(&key).unwrap().child_node);
+            }
+        }
+    }
+}
+
 // A partial suffix tree, represents an intermediate step in Ukkonen's algorithm.
 #[derive(Debug)]
 pub(super) struct PartialSuffixTree<T: Eq + Hash + Copy> {
