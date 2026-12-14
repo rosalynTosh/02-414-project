@@ -15,7 +15,7 @@ pub(super) struct PSTChild<T: Eq + Hash + Copy> {
     // the prefix of the text that the partial suffix tree represents.
     pub(super) slice: (usize, Option<usize>),
 
-    // The chuld node.
+    // The child node.
     pub(super) child_node: Box<PSTNode<T>>,
 }
 
