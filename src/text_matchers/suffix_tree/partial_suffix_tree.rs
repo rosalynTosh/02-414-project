@@ -24,7 +24,7 @@ pub(super) struct PSTChild<T: Eq + Hash + Copy> {
 pub(super) struct PSTNode<T: Eq + Hash + Copy> {
     // The children of this node. The key for a child is the first character in the label of the edge leading to it,
     // which is always unique.
-    pub(super) children: HashMap<T, Box<PSTChild<T>>>,
+    pub(super) children: HashMap<T, PSTChild<T>>,
 
     // Represents whether this node is currently known to correspond to a suffix of the text.
     pub(super) is_suffix: bool,
@@ -287,14 +287,14 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
     // be avoided by just rejecting empty texts in SuffixTreeMatcher.
     pub fn init(first_char: T) -> Self {
         let mut root_node_children = HashMap::new();
-        root_node_children.insert(first_char, Box::new(PSTChild {
+        root_node_children.insert(first_char, PSTChild {
             slice: (0, None),
             child_node: Box::new(PSTNode {
                 children: HashMap::new(),
                 is_suffix: true,
                 suffix_link: None,
             }),
-        }));
+        });
         let mut root_node = Box::new(PSTNode {
             children: root_node_children,
             is_suffix: true,
@@ -321,7 +321,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
         requires_consistent_with!(self, text);
 
         // Can't just use recursion, because sometimes it causes a stack overflow
-        let mut children_stack: Vec<HashMap<T, Box<STChild<T>>>> = vec![HashMap::new()];
+        let mut children_stack: Vec<HashMap<T, STChild<T>>> = vec![HashMap::new()];
         let mut stack: Vec<(&PSTNode<T>, T, (usize, usize), usize, bool)> = Vec::new();
 
         for (ch, child) in &self.inner.children {
@@ -334,13 +334,13 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
             if from_child {
                 let children = children_stack.pop().unwrap();
 
-                children_stack.last_mut().unwrap().insert(ch, Box::new(STChild {
+                children_stack.last_mut().unwrap().insert(ch, STChild {
                     slice: slice,
                     child_node: Box::new(STNode {
                         children,
                         suffix_index: node.is_suffix.then_some(text.len() - suffix_offset),
                     }),
-                }));
+                });
             } else {
                 stack.push((node, ch, slice, suffix_offset, true));
 
@@ -408,7 +408,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                         // Next case is E
                                         return PSTPositionPointer {
                                             node: next_node,
-                                            child_offset: Some((&raw mut **next_child, offset - j)),
+                                            child_offset: Some((&raw mut *next_child, offset - j)),
                                         };
                                     }
                                 }
@@ -417,7 +417,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                 // Next case is E
                                 return PSTPositionPointer {
                                     node: next_node,
-                                    child_offset: Some((&raw mut **next_child, offset - j)),
+                                    child_offset: Some((&raw mut *next_child, offset - j)),
                                 };
                             }
                         }
@@ -463,7 +463,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                         // Next case is E
                                         return PSTPositionPointer {
                                             node: next_node,
-                                            child_offset: Some((&raw mut **next_child, offset - j)),
+                                            child_offset: Some((&raw mut *next_child, offset - j)),
                                         };
                                     }
                                 }
@@ -472,7 +472,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                 // Next case is E
                                 return PSTPositionPointer {
                                     node: next_node,
-                                    child_offset: Some((&raw mut **next_child, offset - j)),
+                                    child_offset: Some((&raw mut *next_child, offset - j)),
                                 };
                             }
                         }
@@ -511,10 +511,10 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                     suffix_link: None,
                                 });
 
-                                (*curr_node).children.insert(ch, Box::new(PSTChild {
+                                (*curr_node).children.insert(ch, PSTChild {
                                     slice: (i, None),
                                     child_node,
-                                }));
+                                });
 
                                 debug_assert!(link_back_to.is_none());
 
@@ -543,7 +543,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                                     }
                                     _ => {
                                         self.last_phase_node = curr_node;
-                                        self.last_phase_child_offset = Some((&raw mut **child, 1));
+                                        self.last_phase_child_offset = Some((&raw mut *child, 1));
                                     }
                                 }
 
@@ -553,7 +553,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                     }
                     Some((child, offset)) => {
                         debug_assert!(0 < offset && offset < (*child).slice.1.unwrap_or(i) - (*child).slice.0);
-                        debug_assert!(std::ptr::eq(&**(*curr_node).children.get(&text[(*child).slice.0]).unwrap(), child));
+                        debug_assert!(std::ptr::eq(&*(*curr_node).children.get(&text[(*child).slice.0]).unwrap(), child));
 
                         if text[(*child).slice.0 + offset] == ch {
                             // Case D
@@ -585,10 +585,10 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                             });
 
                             let mut split_node_children = HashMap::new();
-                            split_node_children.insert(ch, Box::new(PSTChild {
+                            split_node_children.insert(ch, PSTChild {
                                 slice: (i, None),
                                 child_node: this_child_node,
-                            }));
+                            });
 
                             let split_node = Box::new(PSTNode {
                                 children: split_node_children,
@@ -598,10 +598,10 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                             let old_child_node = std::mem::replace(&mut (*child).child_node, split_node);
 
-                            (*child).child_node.children.insert(text[(*child).slice.0 + offset], Box::new(PSTChild {
+                            (*child).child_node.children.insert(text[(*child).slice.0 + offset], PSTChild {
                                 slice: ((*child).slice.0 + offset, old_cs1),
                                 child_node: old_child_node,
-                            }));
+                            });
 
                             if let Some(lbt) = link_back_to {
                                 (*lbt).suffix_link = Some(&raw mut *(*child).child_node);
@@ -682,7 +682,7 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
                         // Case E
 
                         debug_assert!(0 < offset && offset < (*child).slice.1.unwrap_or(text.len()) - (*child).slice.0);
-                        debug_assert!(std::ptr::eq(&**(*curr_node).children.get(&text[(*child).slice.0]).unwrap(), child));
+                        debug_assert!(std::ptr::eq(&*(*curr_node).children.get(&text[(*child).slice.0]).unwrap(), child));
 
                         let old_cs1 = (*child).slice.1;
                         (*child).slice.1 = Some((*child).slice.0 + offset);
@@ -695,10 +695,10 @@ impl<T: Eq + Hash + Copy + Debug> PartialSuffixTree<T> {
 
                         let old_child_node = std::mem::replace(&mut (*child).child_node, split_node);
 
-                        (*child).child_node.children.insert(text[(*child).slice.0 + offset], Box::new(PSTChild {
+                        (*child).child_node.children.insert(text[(*child).slice.0 + offset], PSTChild {
                             slice: ((*child).slice.0 + offset, old_cs1),
                             child_node: old_child_node,
-                        }));
+                        });
 
                         #[cfg(debug_assertions)]
                         if let Some(lbt) = link_back_to {

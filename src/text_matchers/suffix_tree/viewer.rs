@@ -9,7 +9,7 @@ use crate::text_matchers::suffix_tree::{STChild, suffix_tree::{STNode, SuffixTre
 /// suffix tree.
 pub struct SuffixTreeViewerChildren<'s, T: Eq + Hash + Copy> {
     // The iterator returned by calling HashMap::iter on an STNode.
-    entries: std::collections::hash_map::Iter<'s, T, Box<STChild<T>>>,
+    entries: std::collections::hash_map::Iter<'s, T, STChild<T>>,
 }
 
 impl<'s, T: Eq + Hash + Copy> Iterator for SuffixTreeViewerChildren<'s, T> {

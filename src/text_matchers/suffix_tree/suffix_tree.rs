@@ -14,7 +14,7 @@ pub(crate) struct STChild<T: Eq + Hash + Copy> {
 // A node in a suffix tree.
 #[derive(Debug)]
 pub(crate) struct STNode<T: Eq + Hash + Copy> {
-    pub(crate) children: HashMap<T, Box<STChild<T>>>,
+    pub(crate) children: HashMap<T, STChild<T>>,
     pub(crate) suffix_index: Option<usize>,
 }
 
